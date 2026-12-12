@@ -1,6 +1,7 @@
 """Runtime telemetry independent of the database writer and dashboard clients."""
 from collections import deque
 from pathlib import Path
+import json
 import math
 import os
 import shutil
@@ -20,8 +21,12 @@ class Health:
         self.stats = {}
         self.parts = {}
         self.changes = deque(maxlen=32)
+        self.log = Path(str(self.path)+'.incidents.jsonl')
+        self.incidents = deque(maxlen=32)
+        self._read_incidents()
         self.quotes = {}
         self.funding = {}
+        self.next_funding = {}
         self.scans = {}
         self.recovering = {'book':set(),'funding':set()}
         self.running = False
@@ -38,13 +43,58 @@ class Health:
         self.note('backup','UNKNOWN','NOT_VERIFIED')
         self.poll()
 
+    def _read_incidents(self):
+        # Bound startup I/O. Ignore a torn record, but report degraded evidence.
+        bad = False
+        try:
+            with self.log.open('rb') as src:
+                offset = max(0, os.fstat(src.fileno()).st_size - 65536)
+                src.seek(offset)
+                if offset:
+                    src.readline()
+                for raw in src:
+                    if not raw.strip():
+                        continue
+                    try:
+                        event = json.loads(raw)
+                        if not (isinstance(event,list) and len(event)==4
+                                and type(event[0]) is int and all(isinstance(v,str) for v in event[1:])):
+                            raise ValueError
+                        self.incidents.append(event)
+                    except (ValueError,UnicodeError):
+                        bad = True
+        except FileNotFoundError:
+            pass
+        except OSError:
+            bad = True
+        self.note('incidents','DEGRADED' if bad else 'OK','LOG_INCOMPLETE' if bad else '')
+
+    def _record(self, event):
+        self.incidents.append(event)
+        try:
+            # A leading newline separates a previous incomplete final write.
+            raw = ('\n'+json.dumps(event,separators=(',',':'))+'\n').encode()
+            fd = os.open(self.log,os.O_WRONLY|os.O_CREAT|os.O_APPEND|os.O_NOFOLLOW,0o600)
+            try:
+                if os.write(fd,raw) != len(raw):
+                    raise OSError('short incident write')
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            self.note('incidents','BLOCKED','INCIDENT_WRITE_FAILED')
+
     def note(self, name, state, code=''):
         now = time.monotonic()
         with self.lock:
             part = self.parts.setdefault(name,dict(errors=0,success=None))
             if (part.get('state'),part.get('code')) != (state,code):
+                severe = ('BLOCKED','RECOVERING','DEGRADED')
+                important = state in severe or part.get('state') in severe
                 part.update(state=state,code=code,since=now)
                 self.changes.append([int(time.time()),name,state,code])
+                if important and name!='incidents':
+                    self._record(self.changes[-1])
             part['attempt'] = now
             if state == 'OK':
                 part.update(success=now,errors=0)
@@ -58,7 +108,7 @@ class Health:
             self.revision = state['applied']
             self.enabled = state['enabled_ms']
             self.until = until
-            self.clock_base = stamp['ms'],self.last_progress
+            self.clock_base = stamp['hi'],self.last_progress
             self.note('clock','OK' if stamp['trusted'] else 'BLOCKED',
                       '' if stamp['trusted'] else 'CLOCK_UNCERTAIN')
 
@@ -80,6 +130,8 @@ class Health:
                     self.recovering[kind].add(symbol)
                     dest[symbol] = (prev,0)
                 elif row['ts'] > prev:
+                    if not quotes:
+                        self.next_funding[symbol] = row['next']
                     if prev and row['ts']-prev > (10000 if quotes else 120000):
                         self.recovering[kind].add(symbol)
                         streak = 0
@@ -127,10 +179,12 @@ class Health:
                 ms = self.clock_base[0]+int(1000*(now-self.clock_base[1]))
                 for name, data, warn, limit in [('quotes',self.quotes,6000,10000),
                                                  ('funding',self.funding,90000,119999)]:
-                    ages = [ms-t for t,n in data.values() if n and ms-t <= limit]
+                    ages = [ms-t for sym,(t,n) in data.items() if n and 0 <= ms-t <= limit
+                            and (name=='quotes' or self.next_funding.get(sym,0)>ms)]
                     level = ('BLOCKED' if not ages else 'DEGRADED' if len(ages)<len(SYMBOLS)
                              or max(ages)>warn or self.recovering['book' if name=='quotes' else 'funding'] else 'OK')
-                    self.note(name,level,'RATE_LIMIT' if self.until > now else '')
+                    self.note(name,'BLOCKED' if self.until>now else level,
+                              'RATE_LIMIT' if self.until > now else '')
                 late, missed = [], []
                 if self.running and self.enabled is not None:
                     for iv in ('5m','15m'):
@@ -147,7 +201,7 @@ class Health:
 
     def blocked(self):
         with self.lock:
-            return [n for n in ('execution','storage','disk','risk','clock')
+            return [n for n in ('execution','storage','disk','risk','clock','incidents')
                     if self.parts[n]['state'] in ('BLOCKED','RECOVERING')]
 
     def snapshot(self):
@@ -161,10 +215,13 @@ class Health:
             def ages(data):
                 return {s: [ms-data[s][0],data[s][1]] if s in data and data[s][0] else None
                         for s in SYMBOLS}
-            ready = any(s not in self.quarantined() and self.quotes.get(s,(0,0))[1] and self.funding.get(s,(0,0))[1]
-                        and ms-self.quotes[s][0]<=10000 and ms-self.funding[s][0]<120000
+            ready = self.until <= now and any(
+                        s not in self.quarantined() and self.quotes.get(s,(0,0))[1] and self.funding.get(s,(0,0))[1]
+                        and 0<=ms-self.quotes[s][0]<=10000 and 0<=ms-self.funding[s][0]<120000
+                        and self.next_funding.get(s,0)>ms
                         for s in SYMBOLS)
             return dict(resources=dict(self.stats),uptime_s=int(now-self.start),
+                        incidents=list(self.incidents),
                         alive=now-self.last_progress<=30,revision=self.revision,
                         ready_for_shadow=self.running and ready and not self.blocked(),
                         paper_locked=True,quarantined=self.quarantined(),components=parts,changes=list(self.changes),

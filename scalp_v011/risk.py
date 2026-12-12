@@ -22,6 +22,7 @@ class Account:
     day_halt: bool = False
     halt: bool = False
     unknown: bool = False
+    missing_day: str | None = None
 
     @property
     def floors(self):
@@ -36,16 +37,19 @@ class RiskManager:
         if day < account.day or not trusted or any(
                 p.get('stale') or p.get('mark') is None or not math.isfinite(p['mark'])
                 or p['mark'] <= 0 for p in marks):
-            return replace(account, unknown=True)
+            return replace(account, unknown=True,
+                           missing_day=day if day > account.day else account.missing_day)
         a = account
+        if a.missing_day and day < a.missing_day:
+            return replace(a, unknown=True)
         if day > a.day:
-            if not marks:
-                start = a.balance
-            elif boundary and 0 <= boundary[1] <= 10000 and math.isfinite(boundary[0]):
+            if boundary and 0 <= boundary[1] <= 10000 and math.isfinite(boundary[0]):
                 start = boundary[0]
+            elif not marks and day != a.missing_day:
+                start = a.balance
             else:
-                return replace(a, unknown=True)
-            a = replace(a, day=day, day_start=start, day_halt=False)
+                return replace(a, unknown=True, missing_day=day)
+            a = replace(a, day=day, day_start=start, day_halt=False, missing_day=None)
         equity = a.balance + sum(net(p, p['mark']) for p in marks)
         if not math.isfinite(equity):
             return replace(a, unknown=True)
@@ -68,9 +72,11 @@ class RiskManager:
             reasons.append('MAX_POS')
         if any(p['symbol'] == candidate['symbol'] for p in positions):
             reasons.append('SYMBOL_BUSY')
-        if candidate.get('stale') or any(
+        if (candidate.get('stale') or candidate.get('side') not in (-1,1)
+                or not math.isfinite(candidate.get('funding',float('nan'))) or any(
                 not math.isfinite(candidate.get(k, 0)) or candidate.get(k, 0) <= 0
-                for k in ('unit', 'entry', 'mark', 'stop')):
+                for k in ('unit', 'entry', 'mark', 'stop')) or
+                candidate['side']*(candidate['entry']-candidate['stop']) <= 0):
             reasons.append('INVALID_PLAN')
         result = dict(eligible=False, paper=LOCK, reasons=reasons, qty=0.,
                       equity=a.equity, day_start=a.day_start, peak=a.peak)

@@ -14,7 +14,7 @@ const mb = bytes => bytes==null?'—':num(bytes/1048576,1)+' МиБ';
 const titles = {home:'Обзор',trades:'Теневые сделки',signals:'Сигналы',stats:'Анализ',health:'Система',legacy:'Legacy v0.1'};
 const components = {clock:'Часы биржи',storage:'Запись SQLite',quotes:'Котировки',funding:'Funding',
   scanner:'Сканер',risk:'Риск-контроль',statistics:'Статистика',disk:'Накопитель',process:'Ресурсы',
-  http:'Панель',backup:'Резервная копия',execution:'Обработка событий',watchdog:'Watchdog'};
+  http:'Панель',backup:'Резервная копия',execution:'Обработка событий',watchdog:'Watchdog',incidents:'Журнал инцидентов'};
 const codes = {clean:'Чистая',excluded:'Исключена',unknown:'Неопределённая',OPEN:'Открыта',
   WAIT_QUOTE:'Ждём цену',REJECTED:'Отказ',EXPIRED:'Истёк',CANCELLED:'Отменён',CLOSED_OBSERVED:'Закрыта',
   CLOSED_UNCERTAIN:'Неопределённая',STOP:'Стоп',TARGET:'Цель',TIMEOUT:'По времени',
@@ -150,7 +150,8 @@ function showHealth(h) {
     card('RAM',mb(x.rss_bytes),'RSS')+card('SQLite',mb(x.db_bytes),'WAL '+mb(x.wal_bytes))+'</div>'+
     '<div class="grid">'+panel('Компоненты',parts)+'<div>'+panel('Возраст данных',quotes,'<small>Цена / funding</small>')+
     panel('Ресурсы',line('Свободно',mb(x.free_bytes))+line('Повтор REST через',h.retry_after+' с')+line('Ревизия',h.revision))+
-    '</div></div>'+panel('Переходы',h.changes.slice().reverse().map(([t,k,s,c])=>line(date(t*1000),[components[k]||k,label(s),c].join(' '))).join(''));
+    '</div></div>'+panel('Инциденты и восстановление',h.incidents.slice().reverse().map(([t,k,s,c])=>line(date(t*1000),[components[k]||k,label(s),c].join(' '))).join('') || empty('Нет записей'))+
+    panel('Переходы с запуска',h.changes.slice().reverse().map(([t,k,s,c])=>line(date(t*1000),[components[k]||k,label(s),c].join(' '))).join(''));
 }
 function showList() {
   let html='';

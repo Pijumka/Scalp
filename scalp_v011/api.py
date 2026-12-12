@@ -228,6 +228,8 @@ class API:
                             uptime_s=health['uptime_s'],resources=health['resources'],
                             states={k:x['state'] for k,x in health['components'].items()})
             if kind in ('statistics','reasons'):
+                if self.health.snapshot()['components']['disk']['state'] != 'OK':
+                    return dict(unavailable=True,error='DISK_PRESSURE')
                 version = v['closed_rev' if kind=='statistics' else 'decision_rev']
                 return self.reports.request(kind,p,version)
             if kind.startswith('legacy/'):

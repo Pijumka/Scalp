@@ -7,6 +7,7 @@ import tempfile
 
 from .engine import apply
 from .risk import LOCK
+from .rules import net
 from .storage import (Store, checked_series, connect, decode_event, encode, initialize,
                       verify)
 
@@ -82,6 +83,15 @@ def explain(path, signal_id):
                               processing_ns=event['ns'],lower=event['lo'],upper=event['hi']))
         snapshot = db.execute('SELECT data FROM active WHERE signal=? UNION ALL '
                               'SELECT data FROM closed WHERE signal=?',(signal_id,signal_id)).fetchone()
+        position = json.loads(snapshot[0]) if snapshot else None
+        if position and 'entry' in position and 'closed' not in position:
+            uncertain = {'COVERAGE_UNKNOWN','FUNDING_UNKNOWN','CLOCK_UNCERTAIN'} & set(position['flags'])
+            if uncertain:
+                position.update(pnl=None,r=None,mfe=None,mae=None,mfe_ms=None,mae_ms=None,
+                                mfe_usdt=None,mae_usdt=None)
+            else:
+                pnl = net(position,position['mark'])
+                position.update(pnl=pnl,r=pnl/position['r0'])
         return dict(series=dict(series),signal=dict(signal),scan=scan,decisions=decisions,
-                    fills=fills,position=json.loads(snapshot[0]) if snapshot else None,
+                    fills=fills,position=position,
                     coverage='REST_SAMPLED')

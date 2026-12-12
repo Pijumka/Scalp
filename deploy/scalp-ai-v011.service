@@ -1,0 +1,37 @@
+[Unit]
+Description=Scalp AI 0.1.1 public REST SHADOW research
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+Type=exec
+User=scalp-ai
+Group=scalp-ai
+WorkingDirectory=/opt/scalp-ai/releases/v011
+EnvironmentFile=/etc/scalp-ai/v011.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m scalp_v011 run ${SCALP_DB} --web --pause
+Restart=on-failure
+RestartSec=10s
+NotifyAccess=main
+WatchdogSec=30s
+TimeoutStopSec=45s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/scalp-ai/data/v011
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+MemoryHigh=300M
+MemoryMax=400M
+TasksMax=48
+
+[Install]
+WantedBy=multi-user.target

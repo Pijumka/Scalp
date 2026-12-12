@@ -17,9 +17,9 @@ from .risk import Account
 
 ROOT = Path(__file__).parent
 VERSION_FIELDS = dict(strategy='rules-v01', features='ohlcv-simple-v01',
-                      execution='rest-causal-v011-de', risk='risk-v011',
-                      quality='rest-quality-v011-de', clock='utc-bounds-v1',
-                      statistics='descriptive-v011-de', schema=102)
+                      execution='rest-causal-v011-f', risk='risk-v011-f',
+                      quality='rest-quality-v011-f', clock='utc-bounds-v1',
+                      statistics='descriptive-v011-de', schema=103, codec='dict1-sha256')
 
 
 def encode(value):
@@ -56,7 +56,11 @@ def connect(path, writable=False, immutable=False):
     conn.row_factory = sqlite3.Row
     conn.execute('PRAGMA foreign_keys=ON')
     if writable:
+        conn.execute('PRAGMA recursive_triggers=ON')
         conn.execute('PRAGMA synchronous=FULL')
+        # Reclaim the high-water mark on reuse after a reader releases its
+        # snapshot. This does not cap or truncate uncheckpointed WAL frames.
+        conn.execute('PRAGMA journal_size_limit=8388608')
     return conn
 
 
@@ -120,7 +124,7 @@ def verify(db):
 
 
 def checked_series(db):
-    if db.execute('PRAGMA user_version').fetchone()[0] != 102:
+    if db.execute('PRAGMA user_version').fetchone()[0] != 103:
         raise ValueError('incompatible schema')
     row = db.execute('SELECT * FROM series').fetchone()
     if not row or row['manifest'] != encode(manifest()) or sha(row['manifest'].encode()) != row['digest']:
@@ -128,9 +132,25 @@ def checked_series(db):
     return row
 
 
+# Fixed, reproducible compression dictionary, independent of previous events.
+# The canonical JSON and checksum include all fields, including uid and kind.
+BOOK_DICT = encode(dict(
+    boot='', confirmation_upper=0, confirmation_wait_ms=0, health_blocks=[],
+    hi=0, kind='book', lo=0, ms=0, ns=0, quarantine=[], ready={}, received_ns=0,
+    request_boot='', request_ns=0, rtt_ms=0, trusted=True, uid='',
+    quotes={k:dict(ask=0,bid=0,ts=0) for k in rules.SYMBOLS},
+    funds={k:dict(mark=0,next=0,rate=0,ts=0) for k in rules.SYMBOLS})).encode()
+
+
+def pack(raw):
+    codec = zlib.compressobj(5, zdict=BOOK_DICT)
+    return codec.compress(raw) + codec.flush()
+
+
 def decode_event(row):
-    raw = zlib.decompress(row['payload'])
-    if sha(raw) != row['digest']:
+    codec = zlib.decompressobj(zdict=BOOK_DICT)
+    raw = codec.decompress(row['payload'])
+    if not codec.eof or codec.unused_data or hashlib.sha256(raw).digest() != row['digest']:
         raise ValueError('event checksum mismatch')
     event = json.loads(raw)
     if event['uid'] != row['uid'] or event['kind'] != row['kind']:
@@ -156,12 +176,18 @@ class Store:
                 raise ValueError('WAL required')
             applied = self.state()['applied']
             last = self.db.execute('SELECT coalesce(max(seq),0) FROM events').fetchone()[0]
-            if last < applied or last > applied+1:
+            if (last < applied or last > applied+1 or
+                    self.db.execute('SELECT count(*) FROM events').fetchone()[0] != last or
+                    (last and self.db.execute('SELECT min(seq) FROM events').fetchone()[0] != 1)):
                 raise ValueError('invalid checkpoint')
+            if last:
+                decode_event(self.db.execute('SELECT * FROM events WHERE seq=?',(last,)).fetchone())
             if last > applied:
                 self._retry(lambda: self._resume(last))
             self.failed = False
         except BaseException:
+            if self.monitor:
+                self.monitor.note('storage','BLOCKED','STARTUP_FAILED')
             self.close()
             raise
 
@@ -234,7 +260,7 @@ class Store:
         return seq
 
     def _accept_raw(self, raw, uid, kind):
-        digest = sha(raw)
+        digest = hashlib.sha256(raw).digest()
         found = self.db.execute('SELECT seq,digest FROM events WHERE uid=?',
                                 (uid,)).fetchone()
         if found:
@@ -243,10 +269,11 @@ class Store:
             if found['seq'] > self.state()['applied']:
                 return self._resume(found['seq'])
             return found['seq']
+        payload = pack(raw)
         self.fault('before_append')
         with transaction(self.db):
             seq = self.db.execute('INSERT INTO events(uid,kind,payload,digest) VALUES(?,?,?,?)',
-                                  (uid,kind,zlib.compress(raw, 1),digest)).lastrowid
+                                  (uid,kind,payload,digest)).lastrowid
             self.fault('before_durable')
         self.fault('durable')
         return self._resume(seq)

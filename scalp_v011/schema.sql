@@ -1,4 +1,4 @@
-PRAGMA user_version=102;
+PRAGMA user_version=103;
 CREATE TABLE series (
     id TEXT PRIMARY KEY, manifest TEXT NOT NULL, digest TEXT NOT NULL, initial TEXT NOT NULL
 );
@@ -9,7 +9,7 @@ CREATE TABLE runtime (
 );
 CREATE TABLE events (
     seq INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE, kind TEXT NOT NULL,
-    payload BLOB NOT NULL, digest TEXT NOT NULL
+    payload BLOB NOT NULL, digest BLOB NOT NULL
 );
 CREATE TABLE slots (
     id INTEGER PRIMARY KEY REFERENCES events, symbol TEXT NOT NULL, iv TEXT NOT NULL,

@@ -74,6 +74,9 @@ class Dashboard:
                     future.set_result((409,dict(error='NOT_READY')))
                     return
                 seq = session.send(kind,uid=uid)
+                if seq is None:
+                    future.set_result((409,dict(error='NOT_READY')))
+                    return
             future.set_result((200,dict(rev=seq,enabled=bool(session.store.state()['running']))))
         except BaseException:
             future.set_result((503,dict(error='WRITER_UNAVAILABLE')))
@@ -179,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503,dict(error='STORAGE_UNAVAILABLE'))
         finally:
             self.app.readers.release()
-        self.reply(202 if data.get('computing') else 200,data)
+        self.reply(503 if data.get('unavailable') else 202 if data.get('computing') else 200,data)
 
     def do_POST(self):
         if not self.authorized():

@@ -90,15 +90,16 @@ def enter(db, seq, e, row, a, account, fault):
             or ready['hi'] < a['decision_hi']):
         decision(db,sid,seq,'WAIT_QUOTE',['NOT_READY'])
         return
-    if symbol in e.get('quarantine',()):
-        decision(db,sid,seq,'WAIT_QUOTE',['SOURCE_RECOVERING'])
-        return
     q = e['quotes'].get(symbol)
     error = quote_error(q,e,ready=ready,bar=a['bar'])
     if error:
         decision(db,sid,seq,'WAIT_QUOTE',[error])
         return
     plan, reasons = rules.plan(q,a['f'],a['side'],a['iv'],e['ms'])
+    if symbol in e.get('quarantine',()):
+        # Recovery is an admission filter on the first causal quote.
+        # Do not keep shopping for a different price.
+        reasons.append('SOURCE_RECOVERING')
     if e.get('health_blocks'):
         reasons.append('HEALTH_HALT')
     fund = e['funds'].get(symbol)
@@ -142,8 +143,8 @@ def apply(db, seq, e, fault):
             elif kind == 'boot':
                 p = json.loads(row['data'])
                 flag(p,'RECOVERED_AFTER_RESTART')
-                if state['boot'] is not None:
-                    flag(p,'COVERAGE_UNKNOWN')
+                # Even a clean finish has no observations until the next process.
+                flag(p,'COVERAGE_UNKNOWN')
                 db.execute('UPDATE active SET data=? WHERE signal=?',(encode(p),sid))
         if kind == 'boot':
             db.execute('UPDATE runtime SET boot=?',(e['boot'],))

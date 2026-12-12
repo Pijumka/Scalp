@@ -57,6 +57,10 @@ def sample(p, q, e, seq):
     price = exit_value(p, q)
     r = net(p, price)/p['r0']
     gap = max(e['ms']-p.get('last_ms', e['ms']), q['ts']-p.get('last_ts',q['ts']))
+    if 'received_ns' in e:
+        if p.get('last_boot') == e['boot'] and 'last_received_ns' in p:
+            gap = max(gap,(e['received_ns']-p['last_received_ns']+999999)//1000000)
+        p['last_received_ns'] = e['received_ns']
     if gap > 15000:
         flag(p,'DATA_GAP')
     elif gap > 6000:
@@ -115,6 +119,7 @@ def observe(p, q, e, seq):
             and e['request_boot'] == e['boot']
             and p['last_ns'] < e['request_ns'] < e['received_ns'] <= e['ns']
             and type(q['ts']) is int and q['ts'] > max(p['last_ts'], p['entry_upper'])
+            and q['ts'] <= e.get('confirmation_upper',e['ms'])
             and 0 < q['bid'] <= q['ask'] and math.isfinite(q['ask'])
             and 0 <= e['ms'] - q['ts'] <= MAX_AGE):
         # Same continuous monotonic clock and strictly ordered exchange ticks.

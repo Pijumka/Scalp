@@ -27,6 +27,10 @@ class Session:
 
     def send(self, kind, uid=None, **data):
         stamp = self.clock.stamp()
+        # A second clock read can invalidate a previously approved command.
+        # Never leave a permanently unprocessable start at the head of the log.
+        if kind == 'start' and not clock_ok(stamp):
+            return None
         return self.store.accept(dict(**stamp, kind=kind, uid=uid or uuid.uuid4().hex,
                                       boot=self.boot, **data))
 
@@ -58,8 +62,13 @@ class Session:
         payload['quotes'] = {k:q for k,q in result['quotes'].items() if k in watch}
         payload['funds'] = {k:f for k,f in funds.items() if k in watch}
         before = self.clock.stamp()
-        delay = confirmation_wait_ms(before, [q['ts'] for q in payload['quotes'].values()])
-        payload['confirmation_upper'] = before['hi']
+        # Project the upper bound back to receipt, allowing 100 ppm drift.
+        # Time in the dispatcher queue must not legitimize a future quote.
+        queued_ns = max(0, before['ns'] - result['received_ns'])
+        upper = before['hi'] - queued_ns*9999//10_000_000_000
+        delay = confirmation_wait_ms(before, [q['ts'] for q in payload['quotes'].values()
+                                              if q['ts'] <= upper])
+        payload['confirmation_upper'] = upper
         payload['confirmation_wait_ms'] = delay
         payload['ready'] = dict(self.ready)
         return payload
@@ -188,8 +197,7 @@ def run(path, stop, start=False, pause=False, web=None):
                         session.scan(**item,signal_ns=time.monotonic_ns())
                         monitor.observe('scan',item,clock.stamp())
             if start and clock_ok(clock.stamp()):
-                session.send('start')
-                start = False
+                start = session.send('start') is None
             if 'time' not in futures and now >= due['time']:
                 futures['time'] = pool.submit(market.calibration)
             if 'funding' not in futures and now >= due['funding']:

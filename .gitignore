@@ -7,3 +7,7 @@ __pycache__/
 *.db
 *.db-*
 *.writer.lock
+*.incidents.jsonl
+*.sqlite.gz
+*.sqlite.gz.json
+*.env
