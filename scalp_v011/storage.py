@@ -1,0 +1,205 @@
+"""One file per immutable series. No mutable portfolio cache, one process writer."""
+from contextlib import contextmanager
+from dataclasses import asdict
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+import uuid
+import zlib
+
+from . import BASE_COMMIT, BASE_SHA256, VERSION, rules
+from .risk import Account
+
+ROOT = Path(__file__).parent
+VERSION_FIELDS = dict(strategy='rules-v01', features='ohlcv-simple-v01',
+                      execution='rest-causal-v011', risk='risk-v011',
+                      quality='rest-quality-v011', clock='utc-bounds-v1',
+                      statistics='descriptive-v011', schema=101)
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_sha(path):
+    with open(path, 'rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def manifest():
+    params = {k: v for k, v in vars(rules).items() if k.isupper()}
+    # Include the exact implementation of every threshold and indicator, even
+    # constants local to a pure function. Refuse silent changes within one series.
+    params['rules_sha256'] = file_sha(ROOT/'rules.py')
+    files = {p.name: file_sha(p) for p in sorted(ROOT.glob('*.py'))}
+    files['schema.sql'] = file_sha(ROOT/'schema.sql')
+    return dict(base_commit=BASE_COMMIT, base_sha=BASE_SHA256, app=VERSION,
+                versions=VERSION_FIELDS, files=files, parameters=params,
+                symbols=rules.SYMBOLS, promotion='FROZEN_VALIDATION',
+                evidence='REST_SAMPLED',
+                parameters_sha=sha(encode(params).encode()), source='Binance USDT-M REST')
+
+
+def connect(path, writable=False, immutable=False):
+    uri = Path(path).resolve().as_uri() + ('?mode=rw' if writable else '?mode=ro')
+    conn = sqlite3.connect(uri + ('&immutable=1' if immutable else ''), uri=True,
+                           isolation_level=None, timeout=.25)
+    conn.row_factory = sqlite3.Row
+    conn.execute('PRAGMA foreign_keys=ON')
+    if writable:
+        conn.execute('PRAGMA synchronous=FULL')
+    return conn
+
+
+@contextmanager
+def transaction(db):
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        yield
+        db.execute('COMMIT')
+    except BaseException:
+        if db.in_transaction:
+            db.execute('ROLLBACK')
+        raise
+
+
+def initialize(path, *, account=None, importer=None, series_id=None, passport=None):
+    """Only publish a verified complete file, never overwrite a history."""
+    path = Path(path).absolute()
+    if any(Path(str(path)+suffix).exists() for suffix in ('','-wal','-shm','-journal')):
+        raise FileExistsError(path)
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        target = Path(tmp)/'new.sqlite'
+        target.touch(mode=0o600)
+        db = connect(target, writable=True)
+        try:
+            db.execute('PRAGMA journal_mode=WAL')
+            db.executescript((ROOT/'schema.sql').read_text())
+            with transaction(db):
+                if importer:
+                    account = importer(db)
+                start = encode(asdict(account or Account('1970-01-01')))
+                meta = encode(passport or manifest())
+                db.execute('INSERT INTO series VALUES(?,?,?,?)',
+                           (series_id or uuid.uuid4().hex, meta, sha(meta.encode()), start))
+                db.execute('INSERT INTO runtime(singleton,account) VALUES(1,?)', (start,))
+                for name in ('series','legacy','legacy_source','events','signals',
+                             'decisions','fills','closed','slots'):
+                    for verb in ('UPDATE','DELETE'):
+                        db.execute(f"""CREATE TRIGGER freeze_{name}_{verb} BEFORE {verb}
+                            ON {name} BEGIN SELECT RAISE(ABORT,'immutable'); END""")
+                for name in ('series','legacy','legacy_source'):
+                    db.execute(f"""CREATE TRIGGER seal_{name} BEFORE INSERT
+                        ON {name} BEGIN SELECT RAISE(ABORT,'sealed'); END""")
+            verify(db)
+            if db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchone()[0]:
+                raise RuntimeError('busy checkpoint')
+        finally:
+            db.close()
+        os.link(target, path)
+        fd = os.open(path.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def verify(db):
+    if (db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok' or
+            db.execute('PRAGMA foreign_key_check').fetchone()):
+        raise RuntimeError('integrity check failed')
+
+
+def checked_series(db):
+    if db.execute('PRAGMA user_version').fetchone()[0] != 101:
+        raise ValueError('incompatible schema')
+    row = db.execute('SELECT * FROM series').fetchone()
+    if not row or row['manifest'] != encode(manifest()) or sha(row['manifest'].encode()) != row['digest']:
+        raise ValueError('incompatible research version: use the original release')
+    return row
+
+
+def decode_event(row):
+    raw = zlib.decompress(row['payload'])
+    if sha(raw) != row['digest']:
+        raise ValueError('event checksum mismatch')
+    event = json.loads(raw)
+    if event['uid'] != row['uid'] or event['kind'] != row['kind']:
+        raise ValueError('event identity mismatch')
+    return event
+
+
+class Store:
+    """Append before applying. Any exception stops the writer until it is reopened."""
+    def __init__(self, path, apply, fault=lambda point: None):
+        self.lock = open(Path(path).resolve(), 'rb')
+        self.db = None
+        self.failed = True
+        self.apply = apply
+        self.fault = fault
+        try:
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.db = connect(path, writable=True)
+            self.series = checked_series(self.db)
+            if self.db.execute('PRAGMA journal_mode').fetchone()[0] != 'wal':
+                raise ValueError('WAL required')
+            applied = self.state()['applied']
+            last = self.db.execute('SELECT coalesce(max(seq),0) FROM events').fetchone()[0]
+            if last < applied or last > applied+1:
+                raise ValueError('invalid checkpoint')
+            if last > applied:
+                self._apply(last)
+            self.failed = False
+        except BaseException:
+            self.close()
+            raise
+
+    def state(self):
+        return self.db.execute('SELECT * FROM runtime').fetchone()
+
+    def close(self):
+        if self.db is not None:
+            self.db.close()
+        self.lock.close()
+
+    def _apply(self, seq):
+        with transaction(self.db):
+            row = self.db.execute('SELECT * FROM events WHERE seq=?', (seq,)).fetchone()
+            if seq != self.state()['applied']+1:
+                raise ValueError('out of order')
+            self.fault('begin')
+            self.apply(self.db, seq, decode_event(row), self.fault)
+            self.db.execute('UPDATE runtime SET applied=?', (seq,))
+            self.fault('before_commit')
+        self.fault('after_commit')
+
+    def accept(self, event):
+        if self.failed:
+            raise RuntimeError('storage halted, reopen and recover')
+        self.failed = True
+        raw = encode(event).encode()
+        digest = sha(raw)
+        found = self.db.execute('SELECT seq,digest FROM events WHERE uid=?',
+                                (event['uid'],)).fetchone()
+        if found:
+            if found['digest'] != digest:
+                raise ValueError('conflicting event')
+            self.failed = False
+            return found['seq']
+        self.fault('before_append')
+        with transaction(self.db):
+            seq = self.db.execute('INSERT INTO events(uid,kind,payload,digest) VALUES(?,?,?,?)',
+                                  (event['uid'],event['kind'],zlib.compress(raw, 1),digest)).lastrowid
+            self.fault('before_durable')
+        self.fault('durable')
+        self._apply(seq)
+        self.failed = False
+        return seq
