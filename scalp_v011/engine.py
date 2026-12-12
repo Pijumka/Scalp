@@ -51,6 +51,8 @@ def scan(db, seq, e, state):
         decision(db,sid,seq,'REJECTED',[LOCK],cohort='PAPER')
         grp = f'{strategy}:{iv}:{ctx}'
         reasons = []
+        if e.get('health_blocks'):
+            reasons.append('HEALTH_HALT')
         if not state['running'] or e['start_revision'] != state['enabled_ms']:
             reasons.append('PAUSED')
         if state['enabled_ms'] is None or bar < state['enabled_ms']:
@@ -88,12 +90,17 @@ def enter(db, seq, e, row, a, account, fault):
             or ready['hi'] < a['decision_hi']):
         decision(db,sid,seq,'WAIT_QUOTE',['NOT_READY'])
         return
+    if symbol in e.get('quarantine',()):
+        decision(db,sid,seq,'WAIT_QUOTE',['SOURCE_RECOVERING'])
+        return
     q = e['quotes'].get(symbol)
     error = quote_error(q,e,ready=ready,bar=a['bar'])
     if error:
         decision(db,sid,seq,'WAIT_QUOTE',[error])
         return
     plan, reasons = rules.plan(q,a['f'],a['side'],a['iv'],e['ms'])
+    if e.get('health_blocks'):
+        reasons.append('HEALTH_HALT')
     fund = e['funds'].get(symbol)
     if not fund_valid(fund,e):
         reasons.append('FUNDING_STALE')

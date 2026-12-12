@@ -13,7 +13,7 @@ from .storage import (Store, checked_series, connect, decode_event, encode, init
 
 def facts(db):
     h = hashlib.sha256()
-    for table in ('runtime','slots','signals','decisions','active','fills','closed'):
+    for table in ('runtime','slots','signals','decisions','active','fills','closed','outcomes'):
         for row in db.execute(f'SELECT * FROM {table} ORDER BY rowid'):
             h.update(encode([table,*row]).encode())
     return h.hexdigest()

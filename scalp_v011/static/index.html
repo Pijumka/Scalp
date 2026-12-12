@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1017">
+<title>Scalp AI · Исследование</title>
+<link rel="stylesheet" href="/app.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="frame bar">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#40dfbc"/><path d="M5 22h6l6-12 3 16 4-10h7" fill="none" stroke="#09201f" stroke-width="3" stroke-linejoin="round"/></svg>Scalp <b>AI</b><small>0.1.1</small></div>
+  <div class="tools"><span id="link" role="status">Связь…</span>
+  <button id="lite" aria-pressed="true" title="Экономия трафика"><svg viewBox="0 0 24 24"><path d="M4 20h3v-4H4zM11 20h3v-9h-3zM18 20h3V5h-3z"/></svg>Эконом</button>
+  <button id="refresh" aria-label="Обновить"><svg viewBox="0 0 24 24"><path d="M20 6v6h-6M4 18v-6h6M5 8a8 8 0 0 1 14 2M19 16a8 8 0 0 1-14-2"/></svg></button></div>
+</div></header>
+<div class="frame layout">
+<nav aria-label="Разделы">
+  <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z"/></svg>Обзор</button>
+  <button data-tab="trades"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18M8 3v6M16 9v6M9 15v6"/></svg>Сделки</button>
+  <button data-tab="signals"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Сигналы</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 19V9m8 10V4m8 15v-7"/></svg>Анализ</button>
+  <button data-tab="health"><svg viewBox="0 0 24 24"><path d="M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6"/></svg>Система</button>
+  <button data-tab="legacy"><svg viewBox="0 0 24 24"><path d="M2 4h20v5H2zM4 9v11h16V9M9 13h6"/></svg>Архив</button>
+</nav>
+<main>
+<section class="top"><div><div class="eyebrow" id="series">USDT-M · SHADOW</div><h1 id="title">Обзор</h1></div>
+<button id="control" disabled>Ожидание</button></section>
+<div class="mode"><span id="running"></span><span class="lock">PAPER заблокирован</span><span id="stamp"></span></div>
+<aside id="warning" role="status" hidden></aside>
+<div id="filters" hidden>
+<select id="symbol" aria-label="Монета"><option value="">Все монеты</option></select>
+<select id="strategy" aria-label="Стратегия"><option value="">Все стратегии</option><option>breakout</option><option>pullback</option><option>reversion</option></select>
+<select id="iv" aria-label="Интервал"><option value="">Интервал</option><option>5m</option><option>15m</option></select>
+<select id="side" aria-label="Сторона"><option value="">Сторона</option><option value="1">Long</option><option value="-1">Short</option></select>
+<select id="regime" aria-label="Режим"><option value="">Режим</option><option>up</option><option>down</option><option>range</option></select>
+<select id="period" aria-label="Период"><option value="">Всё время</option><option value="1">Сутки</option><option value="7">7 дней</option><option value="30">30 дней</option></select>
+<select id="rejection" aria-label="Причина решения"><option value="">Все причины</option></select>
+<select id="quality" aria-label="Качество"><option value="">Качество</option><option value="clean">Чистые</option><option value="excluded">Исключены</option><option value="unknown">Неопределённые</option></select>
+<select id="reason" aria-label="Выход"><option value="">Выход</option><option>STOP</option><option>TARGET</option><option>TIMEOUT</option></select>
+</div>
+<div id="scopeBar" hidden>
+<select id="scope" aria-label="Выборка"><option value="clean">Чистые</option><option value="window">Последние 120 чистых</option><option value="known">Все известные</option><option value="excluded">Исключённые</option></select>
+<select id="group" aria-label="Группировка"><option value="strategy">По стратегиям</option><option value="group">Стратегия × интервал × режим</option><option value="symbol">По монетам</option><option value="side">По направлению</option><option value="iv">По интервалам</option><option value="regime">По режиму</option></select>
+</div>
+<div id="segment"></div>
+<div id="new"></div>
+<div id="view" aria-live="polite"></div>
+<footer>REST · Только исследовательская симуляция. MFE и MAE по снимкам. Движения между наблюдениями могли быть пропущены.</footer>
+</main></div>
+<dialog id="detail"><div class="split"><h2 id="detailTitle">Сигнал</h2><button id="close" aria-label="Закрыть">Закрыть</button></div><div id="body"></div></dialog>
+</body></html>

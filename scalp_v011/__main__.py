@@ -1,6 +1,7 @@
 """Run with python3 -m scalp_v011 --help."""
 import argparse
 import json
+import os
 from pathlib import Path
 import signal
 import threading
@@ -25,6 +26,7 @@ def main():
             cmd.add_argument('--after',type=int,default=0)
             cmd.add_argument('--limit',type=int,default=10)
         if name == 'run':
+            cmd.add_argument('--web',action='store_true',help='Loopback dashboard, requires SCALP_PASSWORD')
             control = cmd.add_mutually_exclusive_group()
             control.add_argument('--start-shadow',action='store_true')
             control.add_argument('--pause',action='store_true',help='Only monitor existing shadows')
@@ -43,7 +45,11 @@ def main():
         stop = threading.Event()
         for sig in (signal.SIGTERM,signal.SIGINT):
             signal.signal(sig,lambda *_:stop.set())
-        run(args.path,stop,args.start_shadow,args.pause)
+        web = None
+        if args.web:
+            web = dict(password=os.getenv('SCALP_PASSWORD'),origin=os.getenv('SCALP_ORIGIN'),
+                       port=os.getenv('SCALP_PORT',os.getenv('PORT','8080')))
+        run(args.path,stop,args.start_shadow,args.pause,web=web)
 
 
 if __name__ == '__main__':

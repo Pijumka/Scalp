@@ -7,14 +7,16 @@ import uuid
 from . import rules
 from .engine import apply, day
 from .execution import clock_ok, confirmation_wait_ms
+from .health import Health
 from .market import Clock, PublicREST
 from .storage import Store, encode, sha
 
 
 class Session:
-    def __init__(self, path, clock, fault=lambda point: None):
+    def __init__(self, path, clock, fault=lambda point: None, monitor=None):
+        self.monitor = monitor
         self.clock = clock
-        self.store = Store(path,apply,fault)
+        self.store = Store(path,apply,fault,monitor)
         self.boot = uuid.uuid4().hex
         self.ready = {}
         try:
@@ -23,12 +25,14 @@ class Session:
             self.store.close()
             raise
 
-    def send(self, kind, **data):
+    def send(self, kind, uid=None, **data):
         stamp = self.clock.stamp()
-        return self.store.accept(dict(**stamp, kind=kind, uid=uuid.uuid4().hex,
+        return self.store.accept(dict(**stamp, kind=kind, uid=uid or uuid.uuid4().hex,
                                       boot=self.boot, **data))
 
     def scan(self, **data):
+        if self.monitor:
+            data['health_blocks'] = self.monitor.blocked()
         seq = self.send('scan',**data)
         # Capture readiness only AFTER durable intent commit. This proof accompanies
         # the next relevant book event. A restart can only cancel an unfilled intent.
@@ -39,7 +43,7 @@ class Session:
             if clock_ok(ready):
                 self.ready[str(row[0])] = dict(ns=ready['ns'],hi=ready['hi'],boot=self.boot)
 
-    def book(self, result, funds):
+    def prepare_book(self, result, funds):
         active = self.store.db.execute('SELECT signal,symbol,stage FROM active').fetchall()
         watch = {r['symbol'] for r in active}
         waiting = {str(r['signal']) for r in active if r['stage']=='WAIT'}
@@ -57,12 +61,22 @@ class Session:
         delay = confirmation_wait_ms(before, [q['ts'] for q in payload['quotes'].values()])
         payload['confirmation_upper'] = before['hi']
         payload['confirmation_wait_ms'] = delay
-        if delay:
-            # No polling during this wait. The original observation and its receive
-            # time are immutable. Recheck all strict bounds using the actual clock.
-            time.sleep(delay / 1000)
-        payload['ready'] = self.ready
+        payload['ready'] = dict(self.ready)
+        return payload
+
+    def commit_book(self, payload):
+        if self.monitor:
+            payload['health_blocks'] = self.monitor.blocked()
+            payload['quarantine'] = self.monitor.quarantined()
         self.send('book',**payload)
+
+    def book(self, result, funds):
+        """Synchronous adapter for offline clients. The scheduler uses a deadline."""
+        payload = self.prepare_book(result, funds)
+        if payload:
+            if payload['confirmation_wait_ms']:
+                time.sleep(payload['confirmation_wait_ms']/1000)
+            self.commit_book(payload)
 
     def close(self, graceful=True):
         try:
@@ -89,10 +103,15 @@ def fetch_slot(market, lower_ms, symbol, iv, bar, revision, cached_hour):
     return item, cached_hour
 
 
-def run(path, stop, start=False, pause=False):
+def run(path, stop, start=False, pause=False, web=None):
     """Start explicitly with --start-shadow, or resume a committed running intent."""
     market, clock = PublicREST(), Clock()
-    session = Session(path,clock)
+    monitor = Health(path)
+    session = Session(path,clock,monitor=monitor)
+    monitor.start_thread()
+    dashboard = None
+    pending = None
+    confirm_at = 0.
     due = dict(time=0,funding=0,book=0)
     pool = ThreadPoolExecutor(max_workers=4)
     futures = {}
@@ -102,10 +121,29 @@ def run(path, stop, start=False, pause=False):
     next_scan = 0.
     clean = False
     try:
+        if web:
+            from .web import Dashboard
+            try:
+                dashboard = Dashboard(path, monitor, **web)
+                dashboard.start()
+            except (OSError,ValueError) as exc:
+                # The UI must fail closed without abandoning open observations.
+                dashboard = None
+                monitor.note('http','BLOCKED','PANEL_DISABLED')
+                print('Dashboard disabled. Check SCALP_PASSWORD, SCALP_ORIGIN and port.',
+                      type(exc).__name__, flush=True)
         if pause:
             session.send('pause')
         while not stop.is_set():
             now = time.monotonic()
+            state = session.store.state()
+            monitor.progress(state,clock.stamp(),market.until)
+            monitor.note('risk','BLOCKED' if json.loads(state['account'])['unknown'] else 'OK')
+            if dashboard:
+                dashboard.process(session)
+            if pending is not None and now >= confirm_at:
+                session.commit_book(pending)
+                pending = None
             for key, delay in [('time',60),('funding',45),('book',3),('scan',0)]:
                 if key not in futures or not futures[key].done():
                     continue
@@ -114,14 +152,25 @@ def run(path, stop, start=False, pause=False):
                 try:
                     result = job.result()
                 except (OSError,RuntimeError,ValueError,KeyError,TypeError) as exc:
+                    monitor.note(dict(time='clock',book='quotes',scan='scanner').get(key,key),
+                                 'DEGRADED',type(exc).__name__)
+                    if key in ('funding','book'):
+                        monitor.observe(key,{},clock.stamp())
                     print(key, type(exc).__name__, flush=True)
                     continue
                 if key == 'time':
                     clock.calibrate(result)
                 elif key == 'funding':
                     funds = result
+                    monitor.observe('funding',funds,clock.stamp())
                 elif key == 'book':
-                    session.book(result,funds)
+                    monitor.observe('book',result['quotes'],clock.stamp())
+                    pending = session.prepare_book(result,funds)
+                    if pending:
+                        confirm_at = time.monotonic()+pending['confirmation_wait_ms']/1000
+                        if not pending['confirmation_wait_ms']:
+                            session.commit_book(pending)
+                            pending = None
                 else:
                     item, cache = result
                     if cache:
@@ -137,6 +186,7 @@ def run(path, stop, start=False, pause=False):
                         retries.pop(slot,None)
                         done_slots[slot[:2]] = item['bar']
                         session.scan(**item,signal_ns=time.monotonic_ns())
+                        monitor.observe('scan',item,clock.stamp())
             if start and clock_ok(clock.stamp()):
                 session.send('start')
                 start = False
@@ -144,7 +194,7 @@ def run(path, stop, start=False, pause=False):
                 futures['time'] = pool.submit(market.calibration)
             if 'funding' not in futures and now >= due['funding']:
                 futures['funding'] = pool.submit(market.funding)
-            if 'book' not in futures and now >= due['book']:
+            if pending is None and 'book' not in futures and now >= due['book']:
                 futures['book'] = pool.submit(market.book,session.boot)
             if now >= next_scan and 'scan' not in futures:
                 state = session.store.state()
@@ -165,8 +215,10 @@ def run(path, stop, start=False, pause=False):
                                 if not session.store.db.execute(
                                         'SELECT 1 FROM slots WHERE symbol=? AND iv=? AND bar=?',
                                         (symbol,iv,bar)).fetchone():
-                                    session.scan(symbol=symbol,iv=iv,bar=bar,attempts=attempts,
-                                                 error='MISSED_SLOT')
+                                    skipped = dict(symbol=symbol,iv=iv,bar=bar,attempts=attempts,
+                                                   error='MISSED_SLOT')
+                                    session.scan(**skipped)
+                                    monitor.observe('scan',skipped,stamp)
                                 done_slots[iv,symbol] = bar
                                 retries.pop(slot,None)
                                 continue
@@ -182,10 +234,14 @@ def run(path, stop, start=False, pause=False):
                             break
                         if 'scan' in futures:
                             break
+            timeout = .05 if not pending else min(.05,max(0.,confirm_at-time.monotonic()))
             if futures:
-                wait(futures.values(),timeout=.1,return_when=FIRST_COMPLETED)
+                wait(futures.values(),timeout=timeout,return_when=FIRST_COMPLETED)
             else:
-                stop.wait(.1)
+                stop.wait(timeout)
+        if pending:
+            time.sleep(max(0.,confirm_at-time.monotonic()))
+            session.commit_book(pending)
         if 'book' in futures:
             session.book(futures.pop('book').result(),funds)
         if 'scan' in futures:
@@ -193,5 +249,8 @@ def run(path, stop, start=False, pause=False):
             session.scan(**item,signal_ns=time.monotonic_ns())
         clean = True
     finally:
+        if dashboard:
+            dashboard.close()
+        monitor.shutdown.set()
         pool.shutdown(wait=True,cancel_futures=True)
         session.close(graceful=clean)

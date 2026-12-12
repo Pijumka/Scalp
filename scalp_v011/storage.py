@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+import time
 import uuid
 import zlib
 
@@ -16,9 +17,9 @@ from .risk import Account
 
 ROOT = Path(__file__).parent
 VERSION_FIELDS = dict(strategy='rules-v01', features='ohlcv-simple-v01',
-                      execution='rest-causal-v011', risk='risk-v011',
-                      quality='rest-quality-v011', clock='utc-bounds-v1',
-                      statistics='descriptive-v011', schema=101)
+                      execution='rest-causal-v011-de', risk='risk-v011',
+                      quality='rest-quality-v011-de', clock='utc-bounds-v1',
+                      statistics='descriptive-v011-de', schema=102)
 
 
 def encode(value):
@@ -92,7 +93,7 @@ def initialize(path, *, account=None, importer=None, series_id=None, passport=No
                            (series_id or uuid.uuid4().hex, meta, sha(meta.encode()), start))
                 db.execute('INSERT INTO runtime(singleton,account) VALUES(1,?)', (start,))
                 for name in ('series','legacy','legacy_source','events','signals',
-                             'decisions','fills','closed','slots'):
+                             'decisions','fills','closed','slots','outcomes'):
                     for verb in ('UPDATE','DELETE'):
                         db.execute(f"""CREATE TRIGGER freeze_{name}_{verb} BEFORE {verb}
                             ON {name} BEGIN SELECT RAISE(ABORT,'immutable'); END""")
@@ -119,7 +120,7 @@ def verify(db):
 
 
 def checked_series(db):
-    if db.execute('PRAGMA user_version').fetchone()[0] != 101:
+    if db.execute('PRAGMA user_version').fetchone()[0] != 102:
         raise ValueError('incompatible schema')
     row = db.execute('SELECT * FROM series').fetchone()
     if not row or row['manifest'] != encode(manifest()) or sha(row['manifest'].encode()) != row['digest']:
@@ -138,8 +139,10 @@ def decode_event(row):
 
 
 class Store:
-    """Append before applying. Any exception stops the writer until it is reopened."""
-    def __init__(self, path, apply, fault=lambda point: None):
+    """Append before applying. Only retry the same canonical event under the writer lock."""
+    def __init__(self, path, apply, fault=lambda point: None, monitor=None):
+        self.path = Path(path).resolve()
+        self.monitor = monitor
         self.lock = open(Path(path).resolve(), 'rb')
         self.db = None
         self.failed = True
@@ -156,7 +159,7 @@ class Store:
             if last < applied or last > applied+1:
                 raise ValueError('invalid checkpoint')
             if last > applied:
-                self._apply(last)
+                self._retry(lambda: self._resume(last))
             self.failed = False
         except BaseException:
             self.close()
@@ -181,25 +184,69 @@ class Store:
             self.fault('before_commit')
         self.fault('after_commit')
 
+    def _resume(self, seq):
+        if self.state()['applied'] < seq:
+            self._apply(seq)
+        if self.state()['applied'] != seq:
+            raise ValueError('recovery checkpoint conflict')
+        return seq
+
+    def _retry(self, operation):
+        for delay in (.10, .25, .50, 1., None):
+            try:
+                result = operation()
+            except sqlite3.OperationalError as exc:
+                code = getattr(exc, 'sqlite_errorcode', 0) & 255
+                retry = delay is not None and code in (
+                    sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_IOERR)
+                if self.monitor:
+                    self.monitor.note('storage', 'RECOVERING' if retry else 'BLOCKED',
+                                      getattr(exc,'sqlite_errorname','SQLITE_ERROR'))
+                if not retry:
+                    raise
+                time.sleep(delay)
+                if code == sqlite3.SQLITE_IOERR:
+                    # Re-read the actual checkpoint after an ambiguous commit.
+                    # Never create a replacement file or switch series.
+                    self.db.close()
+                    if not os.path.samestat(os.fstat(self.lock.fileno()), self.path.stat()):
+                        raise RuntimeError('database identity changed')
+                    self.db = connect(self.path, writable=True)
+                    if checked_series(self.db)['id'] != self.series['id']:
+                        raise RuntimeError('series changed')
+                continue
+            if self.monitor:
+                self.monitor.note('storage','OK')
+            return result
+
     def accept(self, event):
         if self.failed:
             raise RuntimeError('storage halted, reopen and recover')
         self.failed = True
         raw = encode(event).encode()
+        try:
+            seq = self._retry(lambda: self._accept_raw(raw, event['uid'], event['kind']))
+        except BaseException:
+            if self.monitor:
+                self.monitor.note('storage','BLOCKED','REOPEN_REQUIRED')
+            raise
+        self.failed = False
+        return seq
+
+    def _accept_raw(self, raw, uid, kind):
         digest = sha(raw)
         found = self.db.execute('SELECT seq,digest FROM events WHERE uid=?',
-                                (event['uid'],)).fetchone()
+                                (uid,)).fetchone()
         if found:
             if found['digest'] != digest:
                 raise ValueError('conflicting event')
-            self.failed = False
+            if found['seq'] > self.state()['applied']:
+                return self._resume(found['seq'])
             return found['seq']
         self.fault('before_append')
         with transaction(self.db):
             seq = self.db.execute('INSERT INTO events(uid,kind,payload,digest) VALUES(?,?,?,?)',
-                                  (event['uid'],event['kind'],zlib.compress(raw, 1),digest)).lastrowid
+                                  (uid,kind,zlib.compress(raw, 1),digest)).lastrowid
             self.fault('before_durable')
         self.fault('durable')
-        self._apply(seq)
-        self.failed = False
-        return seq
+        return self._resume(seq)

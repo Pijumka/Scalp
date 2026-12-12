@@ -1,4 +1,4 @@
-PRAGMA user_version=101;
+PRAGMA user_version=102;
 CREATE TABLE series (
     id TEXT PRIMARY KEY, manifest TEXT NOT NULL, digest TEXT NOT NULL, initial TEXT NOT NULL
 );
@@ -54,3 +54,40 @@ CREATE TABLE legacy_source (
     name TEXT PRIMARY KEY CHECK(name='legacy_v0_1'),
     data BLOB NOT NULL, digest TEXT NOT NULL, total INTEGER NOT NULL, file_sha TEXT NOT NULL
 );
+
+-- Narrow read model built in the same commit, never populated from legacy.
+CREATE TABLE outcomes (
+    id INTEGER PRIMARY KEY REFERENCES closed, signal INTEGER UNIQUE NOT NULL,
+    ts INTEGER NOT NULL, opened INTEGER NOT NULL, symbol TEXT NOT NULL,
+    strategy TEXT NOT NULL, iv TEXT NOT NULL, regime TEXT NOT NULL,
+    side INTEGER NOT NULL, episode INTEGER NOT NULL, reason TEXT NOT NULL,
+    quality TEXT NOT NULL, r REAL, fee REAL, funding REAL, duration INTEGER NOT NULL,
+    mfe REAL, mae REAL, flags TEXT NOT NULL
+);
+CREATE INDEX outcomes_time ON outcomes(ts DESC,id DESC);
+CREATE INDEX outcomes_quality ON outcomes(quality,ts DESC,id DESC);
+CREATE INDEX outcomes_symbol ON outcomes(symbol,ts DESC,id DESC);
+CREATE INDEX decisions_revision ON decisions(seq);
+CREATE INDEX decision_history ON decisions(signal,cohort,seq DESC);
+CREATE INDEX legacy_page ON legacy(cohort,id DESC);
+CREATE TRIGGER project_close AFTER INSERT ON closed BEGIN
+    INSERT INTO outcomes
+    SELECT NEW.id,NEW.signal,NEW.ts,j.opened,NEW.symbol,s.strategy,k.iv,s.regime,
+           s.side,s.episode,NEW.reason,
+           CASE WHEN NEW.r IS NULL OR abs(NEW.r)>1.7976931348623157e308
+                     OR NOT (coalesce(j.r0,0)>0) OR j.status!='CLOSED_OBSERVED'
+                THEN 'unknown'
+                WHEN NEW.clean=1 AND j.flags='[]' AND j.status='CLOSED_OBSERVED'
+                THEN 'clean' ELSE 'excluded' END,
+           NEW.r,j.fee,j.funding,NEW.ts-j.opened,j.mfe,j.mae,j.flags
+    FROM signals s JOIN slots k ON k.id=s.slot CROSS JOIN
+         (SELECT json_extract(NEW.data,'$.opened') opened,
+                 json_extract(NEW.data,'$.fee') fee,
+                 json_extract(NEW.data,'$.funding') funding,
+                 json_extract(NEW.data,'$.mfe') mfe,
+                 json_extract(NEW.data,'$.mae') mae,
+                 json_extract(NEW.data,'$.r0') r0,
+                 json_extract(NEW.data,'$.flags') flags,
+                 json_extract(NEW.data,'$.status') status) j
+    WHERE s.id=NEW.signal;
+END;

@@ -1,7 +1,7 @@
 """Deterministic observations. All clocks and prices are explicit inputs."""
 import math
 
-from .rules import FEE, exit_value, net
+from .rules import FEE, SLIP, exit_value, net
 
 MAX_AGE = 10_000
 
@@ -69,6 +69,14 @@ def sample(p, q, e, seq):
             p[key] = r
             p[name+'_seq'] = seq
             p[name+'_ms'] = e['ms']
+            # First occurrence only. Do not assign a time to a zero-clipped excursion.
+            p[name+'_quote'] = dict(q)
+            p[name+'_elapsed_ms'] = e['ms']-p['opened']
+            p[name+'_net'] = r*p['r0']
+    for label, key, sign in [('mfe','max',1), ('mae','min',-1)]:
+        actual = sign*p[key+'_r'] > 0
+        p[label+'_ms'] = p[key+'_ms'] if actual else None
+        p[label+'_usdt'] = max(0.,sign*p[key+'_net'])
     p.update(mark=price, last_ms=e['ms'], last_ts=q['ts'], last_quote=q,
              last_ns=e['ns'], last_boot=e['boot'], last_seq=seq,
              mfe=max(0,p['max_r']), mae=max(0,-p['min_r']))
@@ -77,6 +85,8 @@ def sample(p, q, e, seq):
 def open_shadow(plan, symbol, q, e, seq, fund):
     p = dict(plan, qty=1/plan['unit'], symbol=symbol, flags=[], r0=1.,
              entry_seq=seq, entry_upper=e['hi'], fund=fund, settlements=[])
+    p['entry_quote'] = q
+    p['entry_fee'] = FEE*p['qty']*p['entry']
     sample(p,q,e,seq)
     return p
 
@@ -128,6 +138,7 @@ def observe(p, q, e, seq):
             flag(p,'EXIT_OVERDUE')
         return
     update_funding(p,e['funds'].get(p['symbol']),e)
+    previous = p['last_ms']
     sample(p,q,e,seq)
     s = p['side']
     px = q['bid'] if s == 1 else q['ask']
@@ -151,6 +162,10 @@ def observe(p, q, e, seq):
              r=None if uncertain else known/p['r0'], reason=hits[0],
              overdue_ms=max(0,e['ms']-p['deadline']),
              status='CLOSED_UNCERTAIN' if uncertain else 'CLOSED_OBSERVED')
+    entry_top = p['entry_quote']['ask' if s == 1 else 'bid']
+    p.update(duration_ms=e['ms']-p['opened'], previous_ms=previous,
+             exit_fee=FEE*p['qty']*price, slippage=SLIP*p['qty']*(entry_top+px),
+             overshoot=abs(px-p[hits[0].lower()]) if hits[0] != 'TIMEOUT' else None)
     if uncertain:
-        p.update(mfe=None,mae=None)
+        p.update(mfe=None,mae=None,mfe_ms=None,mae_ms=None,mfe_usdt=None,mae_usdt=None)
     return hits[0]
