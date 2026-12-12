@@ -1,0 +1,2470 @@
+{
+  "commit": "91ec1996ec9f45365506239fce7fd742685216d9",
+  "crash_repetitions": 20,
+  "regression": [
+    "test_bad_clock_stops_entry (tests.test_adapter.Adapter.test_bad_clock_stops_entry) ... ok",
+    "test_features_closed_and_gap (tests.test_adapter.Adapter.test_features_closed_and_gap) ... ok",
+    "test_no_setup_and_missing_inputs_are_distinct (tests.test_adapter.Adapter.test_no_setup_and_missing_inputs_are_distinct) ... ok",
+    "test_paused_future_slot_and_invalid_context (tests.test_adapter.Adapter.test_paused_future_slot_and_invalid_context) ... ok",
+    "test_rest_to_ledger_offline (tests.test_adapter.Adapter.test_rest_to_ledger_offline) ... ok",
+    "test_runner_workers_offline (tests.test_adapter.Adapter.test_runner_workers_offline) ... ok",
+    "test_wait_for_same_observation (tests.test_adapter.Adapter.test_wait_for_same_observation) ... ok",
+    "test_actual_signal_reasons (tests.test_analytics.Analytics.test_actual_signal_reasons) ... ok",
+    "test_all_pf_states_and_fees (tests.test_analytics.Analytics.test_all_pf_states_and_fees) ... ok",
+    "test_connected_episodes_and_half_open_overlap (tests.test_analytics.Analytics.test_connected_episodes_and_half_open_overlap) ... ok",
+    "test_episode_cut_and_group_windows (tests.test_analytics.Analytics.test_episode_cut_and_group_windows) ... ok",
+    "test_independent_excursion_math (tests.test_analytics.Analytics.test_independent_excursion_math) ... ok",
+    "test_observed_extremes_first_and_final (tests.test_analytics.Analytics.test_observed_extremes_first_and_final) ... ok",
+    "test_quality_before_window (tests.test_analytics.Analytics.test_quality_before_window) ... ok",
+    "test_random_reference_vs_decimal_and_quadratic_overlap (tests.test_analytics.Analytics.test_random_reference_vs_decimal_and_quadratic_overlap) ... ok",
+    "test_unknown_not_imputed_or_ranked (tests.test_analytics.Analytics.test_unknown_not_imputed_or_ranked) ... ok",
+    "test_unrecognized_quality_flag_never_enters_window (tests.test_analytics.Analytics.test_unrecognized_quality_flag_never_enters_window) ... ok",
+    "test_golden_long_short (tests.test_baseline.Baseline.test_golden_long_short) ... ok",
+    "test_revision_and_universe (tests.test_baseline.Baseline.test_revision_and_universe) ... ok",
+    "test_rules_and_plans (tests.test_baseline.Baseline.test_rules_and_plans) ... ok",
+    "test_10000_temporal_permutations (tests.test_engine.Engine.test_10000_temporal_permutations) ... ok",
+    "test_clock_loss_exit_uncertain (tests.test_engine.Engine.test_clock_loss_exit_uncertain) ... ok",
+    "test_deadline_and_gap (tests.test_engine.Engine.test_deadline_and_gap) ... ok",
+    "test_every_candidate_and_pause (tests.test_engine.Engine.test_every_candidate_and_pause) ... ok",
+    "test_existing_position_is_not_duplicated (tests.test_engine.Engine.test_existing_position_is_not_duplicated) ... ok",
+    "test_expiry_without_quote (tests.test_engine.Engine.test_expiry_without_quote) ... ok",
+    "test_first_valid_price_is_final (tests.test_engine.Engine.test_first_valid_price_is_final) ... ok",
+    "test_funding_and_frozen_outcomes (tests.test_engine.Engine.test_funding_and_frozen_outcomes) ... ok",
+    "test_no_paper_in_database (tests.test_engine.Engine.test_no_paper_in_database) ... ok",
+    "test_pause_keeps_short_exit (tests.test_engine.Engine.test_pause_keeps_short_exit) ... ok",
+    "test_probe (tests.test_engine.Engine.test_probe) ... ok",
+    "test_strict_order_and_duplicates (tests.test_engine.Engine.test_strict_order_and_duplicates) ... ok",
+    "test_trace_and_cursor (tests.test_engine.Engine.test_trace_and_cursor) ... ok",
+    "test_reject_unsafe_snapshot (tests.test_legacy.Legacy.test_reject_unsafe_snapshot) ... ok",
+    "test_two_independent_imports (tests.test_legacy.Legacy.test_two_independent_imports) ... ok",
+    "test_incident_io_failure_is_visible (tests.test_phase_f.Monitor.test_incident_io_failure_is_visible) ... ok",
+    "test_low_disk_skips_expensive_reports (tests.test_phase_f.Monitor.test_low_disk_skips_expensive_reports) ... ok",
+    "test_rate_limit_and_expired_funding_are_not_ready (tests.test_phase_f.Monitor.test_rate_limit_and_expired_funding_are_not_ready) ... ok",
+    "test_rate_limit_shared (tests.test_phase_f.Monitor.test_rate_limit_shared) ... ok",
+    "test_watchdog_withholds_on_stall_and_history_survives (tests.test_phase_f.Monitor.test_watchdog_withholds_on_stall_and_history_survives) ... ok",
+    "test_both_adapters_canonical_replay (tests.test_phase_f.Order.test_both_adapters_canonical_replay) ... ok",
+    "test_even_clean_shutdown_does_not_invent_coverage (tests.test_phase_f.Order.test_even_clean_shutdown_does_not_invent_coverage) ... ok",
+    "test_gap_boundaries_and_funding (tests.test_phase_f.Order.test_gap_boundaries_and_funding) ... ok",
+    "test_hole_and_corrupt_tail_block_reopening (tests.test_phase_f.Order.test_hole_and_corrupt_tail_block_reopening) ... ok",
+    "test_journal_codec_and_replace (tests.test_phase_f.Order.test_journal_codec_and_replace) ... ok",
+    "test_missing_midnight_not_erased_by_later_flat_account (tests.test_phase_f.Order.test_missing_midnight_not_erased_by_later_flat_account) ... ok",
+    "test_no_unknown_open_excursion_in_card (tests.test_phase_f.Order.test_no_unknown_open_excursion_in_card) ... ok",
+    "test_paper_frozen_large_winning_history (tests.test_phase_f.Order.test_paper_frozen_large_winning_history) ... ok",
+    "test_quarantine_rejects_first_valid_snapshot_once (tests.test_phase_f.Order.test_quarantine_rejects_first_valid_snapshot_once) ... ok",
+    "test_queue_cannot_confirm_future_entry_or_exit (tests.test_phase_f.Order.test_queue_cannot_confirm_future_entry_or_exit) ... ok",
+    "test_receive_gap_is_not_masked_by_processing_delay (tests.test_phase_f.Order.test_receive_gap_is_not_masked_by_processing_delay) ... ok",
+    "test_transient_fault_in_mass_close (tests.test_phase_f.Order.test_transient_fault_in_mass_close) ... ok",
+    "test_untrusted_start_never_poisons_recovery (tests.test_phase_f.Order.test_untrusted_start_never_poisons_recovery) ... ok",
+    "test_interrupted_import_unpublished (tests.test_phase_f.Snapshots.test_interrupted_import_unpublished) ... ok",
+    "test_limit_reclaims_excess_wal_after_reader_releases (tests.test_phase_f.Snapshots.test_limit_reclaims_excess_wal_after_reader_releases) ... ok",
+    "test_live_wal_pending_stop_then_restore (tests.test_phase_f.Snapshots.test_live_wal_pending_stop_then_restore) ... ok",
+    "test_no_space_and_corrupt_copy (tests.test_phase_f.Snapshots.test_no_space_and_corrupt_copy) ... ok",
+    "test_ledger_checksum (tests.test_recovery.DurableInbox.test_ledger_checksum) ... ok",
+    "test_real_sql_error_rollback_and_duplicate (tests.test_recovery.DurableInbox.test_real_sql_error_rollback_and_duplicate) ... ok",
+    "test_restart_expiry_and_version (tests.test_recovery.DurableInbox.test_restart_expiry_and_version) ... ok",
+    "test_single_writer_and_lock (tests.test_recovery.DurableInbox.test_single_writer_and_lock) ... ok",
+    "test_sqlite_full_before_durability (tests.test_recovery.DurableInbox.test_sqlite_full_before_durability) ... ok",
+    "test_real_process_exit (tests.test_recovery.Recovery.test_real_process_exit) ... ok",
+    "test_aggregate_stop_and_stale (tests.test_risk.Risk.test_aggregate_stop_and_stale) ... ok",
+    "test_daily_sticky (tests.test_risk.Risk.test_daily_sticky) ... ok",
+    "test_equal_floors_and_gap (tests.test_risk.Risk.test_equal_floors_and_gap) ... ok",
+    "test_aggregate_cache_invalidation (tests.test_services.Reads.test_aggregate_cache_invalidation) ... ok",
+    "test_durable_data_not_mixed_with_legacy (tests.test_services.Reads.test_durable_data_not_mixed_with_legacy) ... ok",
+    "test_invalid_panel_config_does_not_abort_monitoring (tests.test_services.Reads.test_invalid_panel_config_does_not_abort_monitoring) ... ok",
+    "test_isolated_symbol_recovery (tests.test_services.Reads.test_isolated_symbol_recovery) ... ok",
+    "test_monitor_per_symbol_and_storage (tests.test_services.Reads.test_monitor_per_symbol_and_storage) ... ok",
+    "test_open_delta_and_reset (tests.test_services.Reads.test_open_delta_and_reset) ... ok",
+    "test_page_snapshot_and_filters (tests.test_services.Reads.test_page_snapshot_and_filters) ... ok",
+    "test_prepared_confirmation_cannot_reprice (tests.test_services.RecoveryDE.test_prepared_confirmation_cannot_reprice) ... ok",
+    "test_real_busy_recovers_original_input (tests.test_services.RecoveryDE.test_real_busy_recovers_original_input) ... ok",
+    "test_transient_error_at_each_stage (tests.test_services.RecoveryDE.test_transient_error_at_each_stage) ... ok",
+    "test_auth_and_no_unapproved_controls (tests.test_web.HTTP.test_auth_and_no_unapproved_controls) ... ok",
+    "test_cache_pages_and_no_cross_series (tests.test_web.HTTP.test_cache_pages_and_no_cross_series) ... ok",
+    "test_same_origin_and_idempotent_commands (tests.test_web.HTTP.test_same_origin_and_idempotent_commands) ... ok",
+    "",
+    "----------------------------------------------------------------------",
+    "Ran 79 tests in 39.475s",
+    "",
+    "OK"
+  ],
+  "headless": [
+    "viewport 390 OK",
+    "viewport 360 OK",
+    "viewport 1366 OK"
+  ],
+  "wal": [
+    "idle commits 0",
+    "pinned WAL 24151472 (0, 5862, 126)",
+    "release PASSIVE (0, 5862, 5862) after reuse bytes 8388608 ms 3.219",
+    "manual TRUNCATE (0, 0, 0) 0"
+  ],
+  "disk": [
+    {
+      "old": true,
+      "dense": false,
+      "bound_bytes": 303994478,
+      "wal": 4165352,
+      "closed": 32,
+      "io": {
+        "wchar": 358266112,
+        "write_bytes": 363339776,
+        "cancelled_write_bytes": 32768
+      },
+      "growth": 270336
+    },
+    {
+      "old": false,
+      "dense": false,
+      "bound_bytes": 13074297,
+      "wal": 4132392,
+      "closed": 32,
+      "signals": 32,
+      "io": {
+        "wchar": 36464176,
+        "write_bytes": 46534656,
+        "cancelled_write_bytes": 32768
+      },
+      "growth": 868352,
+      "snapshot_bytes": 1011712,
+      "gz_bytes": 686905,
+      "seq": 1235
+    },
+    {
+      "old": false,
+      "dense": true,
+      "bound_bytes": 50499515,
+      "wal": 4165352,
+      "closed": 128,
+      "signals": 256,
+      "io": {
+        "wchar": 83390992,
+        "write_bytes": 94253056,
+        "cancelled_write_bytes": 32768
+      },
+      "growth": 1277952,
+      "snapshot_bytes": 1421312,
+      "gz_bytes": 781486,
+      "seq": 1331
+    }
+  ],
+  "day": [
+    {
+      "books": 28800,
+      "total_closed": 1536,
+      "ms": {
+        "n": 28800,
+        "maximum": 61.757,
+        "p50": 1.685,
+        "p95": 3.512,
+        "p99": 5.017
+      },
+      "close_ms": {
+        "n": 96,
+        "maximum": 17.122,
+        "p50": 3.199,
+        "p95": 7.771
+      },
+      "growth": 24879104,
+      "peak_wal": 4379592,
+      "elapsed": 52.05068332399969,
+      "io": {
+        "wchar": 1490396408,
+        "write_bytes": 1705394176,
+        "cancelled_write_bytes": 5668864
+      },
+      "cpu": 33.633719498
+    },
+    {
+      "gzip": 17477999,
+      "seq": 31491,
+      "backup_s": 1.568145764998917,
+      "restore_s": 0.9346751000011864,
+      "replay_check_s": 47.596215651999955,
+      "rss_kib": 28828
+    }
+  ],
+  "transition": [
+    {
+      "n": 120,
+      "legacy_digest": "05172fe1c457c1a266e5ccdcaa474afd5d840fab54530e334b185f454c47d929",
+      "legacy_bytes": 32768,
+      "old_gz": 2777,
+      "migrate_s": 0.0278,
+      "new_bytes": 159744,
+      "recovery_s": 0.0306,
+      "seq": 9,
+      "new_gz": 13471,
+      "rollback_s": 0.0029
+    },
+    {
+      "n": 20000,
+      "legacy_digest": "99b07b19bfdaf11ccef0a5100bddd9d63d3c0b7e356b72fba8e66d50fb894c18",
+      "legacy_bytes": 2768896,
+      "old_gz": 325033,
+      "migrate_s": 0.6347,
+      "new_bytes": 2973696,
+      "recovery_s": 0.2048,
+      "seq": 9,
+      "new_gz": 291804,
+      "rollback_s": 0.1776
+    }
+  ],
+  "burst": [
+    {
+      "n": 8,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 3.824,
+            "p50": 1.107,
+            "p95": 1.674,
+            "p99": 3.029
+          },
+          "lag_ms": null,
+          "elapsed": 0.359,
+          "cpu_s": 0.212
+        }
+      ],
+      "close_ms": 1.96,
+      "append_ms": {
+        "n": 301,
+        "maximum": 1.974,
+        "p50": 0.358,
+        "p95": 0.581,
+        "p99": 1.483
+      },
+      "read_ms": {
+        "n": 6,
+        "maximum": 1.385,
+        "p50": 0.537
+      },
+      "peak_kib": 21592,
+      "wal": 4120032,
+      "seq": 313,
+      "bytes": 294912
+    },
+    {
+      "n": 24,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 5.709,
+            "p50": 1.786,
+            "p95": 2.705,
+            "p99": 4.385
+          },
+          "lag_ms": null,
+          "elapsed": 0.581,
+          "cpu_s": 0.437
+        }
+      ],
+      "close_ms": 2.889,
+      "append_ms": {
+        "n": 301,
+        "maximum": 1.376,
+        "p50": 0.381,
+        "p95": 0.575,
+        "p99": 0.758
+      },
+      "read_ms": {
+        "n": 27,
+        "maximum": 4.822,
+        "p50": 0.555,
+        "p95": 2.457
+      },
+      "peak_kib": 22232,
+      "wal": 4148872,
+      "seq": 321,
+      "bytes": 339968
+    },
+    {
+      "n": 80,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 14.829,
+            "p50": 3.815,
+            "p95": 6.32,
+            "p99": 9.308
+          },
+          "lag_ms": null,
+          "elapsed": 1.252,
+          "cpu_s": 1.102
+        }
+      ],
+      "close_ms": 7.568,
+      "append_ms": {
+        "n": 301,
+        "maximum": 1.218,
+        "p50": 0.373,
+        "p95": 0.624,
+        "p99": 0.917
+      },
+      "read_ms": {
+        "n": 45,
+        "maximum": 9.281,
+        "p50": 0.717,
+        "p95": 5.226
+      },
+      "peak_kib": 23000,
+      "wal": 4235392,
+      "seq": 953,
+      "bytes": 770048
+    },
+    {
+      "n": 8,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 2.661,
+            "p50": 1.047,
+            "p95": 1.346,
+            "p99": 1.67
+          },
+          "lag_ms": null,
+          "elapsed": 0.32,
+          "cpu_s": 0.204
+        }
+      ],
+      "close_ms": 2.097,
+      "append_ms": {
+        "n": 301,
+        "maximum": 1.77,
+        "p50": 0.322,
+        "p95": 0.473,
+        "p99": 0.597
+      },
+      "read_ms": {
+        "n": 6,
+        "maximum": 0.747,
+        "p50": 0.594
+      },
+      "peak_kib": 23512,
+      "wal": 4124152,
+      "seq": 313,
+      "bytes": 294912
+    },
+    {
+      "n": 24,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 6.486,
+            "p50": 1.612,
+            "p95": 1.931,
+            "p99": 3.819
+          },
+          "lag_ms": null,
+          "elapsed": 0.513,
+          "cpu_s": 0.389
+        }
+      ],
+      "close_ms": 2.861,
+      "append_ms": {
+        "n": 301,
+        "maximum": 3.617,
+        "p50": 0.322,
+        "p95": 0.475,
+        "p99": 0.7
+      },
+      "read_ms": {
+        "n": 27,
+        "maximum": 5.154,
+        "p50": 0.698,
+        "p95": 4.072
+      },
+      "peak_kib": 23512,
+      "wal": 4148872,
+      "seq": 321,
+      "bytes": 339968
+    },
+    {
+      "n": 80,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 12.667,
+            "p50": 3.798,
+            "p95": 4.864,
+            "p99": 8.778
+          },
+          "lag_ms": null,
+          "elapsed": 1.207,
+          "cpu_s": 1.057
+        }
+      ],
+      "close_ms": 7.393,
+      "append_ms": {
+        "n": 301,
+        "maximum": 4.644,
+        "p50": 0.35,
+        "p95": 0.542,
+        "p99": 1.106
+      },
+      "read_ms": {
+        "n": 45,
+        "maximum": 7.964,
+        "p50": 0.613,
+        "p95": 5.249
+      },
+      "peak_kib": 23512,
+      "wal": 4235392,
+      "seq": 953,
+      "bytes": 770048
+    },
+    {
+      "n": 8,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 3.061,
+            "p50": 1.047,
+            "p95": 1.327,
+            "p99": 1.887
+          },
+          "lag_ms": null,
+          "elapsed": 0.325,
+          "cpu_s": 0.213
+        }
+      ],
+      "close_ms": 1.952,
+      "append_ms": {
+        "n": 301,
+        "maximum": 1.479,
+        "p50": 0.321,
+        "p95": 0.474,
+        "p99": 0.611
+      },
+      "read_ms": {
+        "n": 6,
+        "maximum": 2.332,
+        "p50": 0.589
+      },
+      "peak_kib": 23524,
+      "wal": 4124152,
+      "seq": 313,
+      "bytes": 294912
+    },
+    {
+      "n": 24,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 5.104,
+            "p50": 1.672,
+            "p95": 2.025,
+            "p99": 3.413
+          },
+          "lag_ms": null,
+          "elapsed": 0.525,
+          "cpu_s": 0.396
+        }
+      ],
+      "close_ms": 3.107,
+      "append_ms": {
+        "n": 301,
+        "maximum": 2.14,
+        "p50": 0.335,
+        "p95": 0.501,
+        "p99": 0.682
+      },
+      "read_ms": {
+        "n": 27,
+        "maximum": 4.441,
+        "p50": 0.641,
+        "p95": 2.311
+      },
+      "peak_kib": 23524,
+      "wal": 4148872,
+      "seq": 321,
+      "bytes": 339968
+    },
+    {
+      "n": 80,
+      "profiles": [
+        {
+          "speed": "burst",
+          "commit_ms": {
+            "n": 300,
+            "maximum": 11.177,
+            "p50": 3.958,
+            "p95": 7.511,
+            "p99": 10.542
+          },
+          "lag_ms": null,
+          "elapsed": 1.364,
+          "cpu_s": 1.101
+        }
+      ],
+      "close_ms": 7.71,
+      "append_ms": {
+        "n": 301,
+        "maximum": 5.608,
+        "p50": 0.387,
+        "p95": 0.934,
+        "p99": 3.549
+      },
+      "read_ms": {
+        "n": 54,
+        "maximum": 10.746,
+        "p50": 0.64,
+        "p95": 7.978
+      },
+      "peak_kib": 23780,
+      "wal": 4218912,
+      "seq": 953,
+      "bytes": 770048
+    }
+  ],
+  "pace_6s": [
+    {
+      "n": 8,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 3.047,
+            "p50": 2.067
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 0.15,
+            "p50": 0.118
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.082
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 6.995,
+            "p50": 2.056,
+            "p95": 3.506
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 4.496,
+            "p50": 0.107,
+            "p95": 1.277
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.079
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 2.485,
+            "p50": 1.79
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.599,
+            "p50": 0.086
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.049
+        }
+      ],
+      "close_ms": 4.261,
+      "append_ms": {
+        "n": 33,
+        "maximum": 5.381,
+        "p50": 0.978,
+        "p95": 2.212
+      },
+      "read_ms": {
+        "n": 216,
+        "maximum": 6.069,
+        "p50": 0.608,
+        "p95": 1.146,
+        "p99": 4.944
+      },
+      "peak_kib": 21908,
+      "wal": 1450272,
+      "seq": 45,
+      "bytes": 188416
+    },
+    {
+      "n": 24,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 8.992,
+            "p50": 2.999
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 1.262,
+            "p50": 0.093
+          },
+          "elapsed": 6.001,
+          "cpu_s": 0.15
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 7.946,
+            "p50": 3.016,
+            "p95": 5.009
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 2.704,
+            "p50": 0.094,
+            "p95": 0.939
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.184
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 2.788,
+            "p50": 2.391
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.083,
+            "p50": 0.08
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.149
+        }
+      ],
+      "close_ms": 5.851,
+      "append_ms": {
+        "n": 33,
+        "maximum": 4.495,
+        "p50": 0.754,
+        "p95": 2.968
+      },
+      "read_ms": {
+        "n": 642,
+        "maximum": 10.915,
+        "p50": 0.706,
+        "p95": 2.895,
+        "p99": 6.827
+      },
+      "peak_kib": 23188,
+      "wal": 2620352,
+      "seq": 53,
+      "bytes": 233472
+    },
+    {
+      "n": 80,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 15.509,
+            "p50": 7.17
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 5.444,
+            "p50": 0.114
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.252
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 10.479,
+            "p50": 7.607,
+            "p95": 10.251
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 0.987,
+            "p50": 0.103,
+            "p95": 0.973
+          },
+          "elapsed": 6.001,
+          "cpu_s": 0.3
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 8.917,
+            "p50": 7.877
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.081,
+            "p50": 0.08
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.237
+        }
+      ],
+      "close_ms": 16.608,
+      "append_ms": {
+        "n": 33,
+        "maximum": 2.103,
+        "p50": 0.719,
+        "p95": 1.956
+      },
+      "read_ms": {
+        "n": 639,
+        "maximum": 10.423,
+        "p50": 1.282,
+        "p95": 5.369,
+        "p99": 7.921
+      },
+      "peak_kib": 25236,
+      "wal": 4181832,
+      "seq": 685,
+      "bytes": 675840
+    },
+    {
+      "n": 8,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 6.643,
+            "p50": 2.41
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 4.065,
+            "p50": 0.079
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.056
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 6.494,
+            "p50": 2.368,
+            "p95": 4.946
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 1.153,
+            "p50": 0.086,
+            "p95": 1.109
+          },
+          "elapsed": 6.001,
+          "cpu_s": 0.07
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 3.17,
+            "p50": 1.614
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.31,
+            "p50": 0.077
+          },
+          "elapsed": 6.002,
+          "cpu_s": 0.054
+        }
+      ],
+      "close_ms": 3.009,
+      "append_ms": {
+        "n": 33,
+        "maximum": 5.382,
+        "p50": 0.82,
+        "p95": 3.479
+      },
+      "read_ms": {
+        "n": 216,
+        "maximum": 7.137,
+        "p50": 0.586,
+        "p95": 1.029,
+        "p99": 2.002
+      },
+      "peak_kib": 25620,
+      "wal": 1450272,
+      "seq": 45,
+      "bytes": 188416
+    },
+    {
+      "n": 24,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 5.4,
+            "p50": 3.264
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 0.227,
+            "p50": 0.088
+          },
+          "elapsed": 6.001,
+          "cpu_s": 0.149
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 7.582,
+            "p50": 3.559,
+            "p95": 4.833
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 1.078,
+            "p50": 0.084,
+            "p95": 0.492
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.172
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 3.715,
+            "p50": 2.837
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.076,
+            "p50": 0.066
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.147
+        }
+      ],
+      "close_ms": 6.497,
+      "append_ms": {
+        "n": 33,
+        "maximum": 3.573,
+        "p50": 1.114,
+        "p95": 1.983
+      },
+      "read_ms": {
+        "n": 648,
+        "maximum": 6.316,
+        "p50": 0.718,
+        "p95": 3.108,
+        "p99": 5.596
+      },
+      "peak_kib": 25620,
+      "wal": 2620352,
+      "seq": 53,
+      "bytes": 233472
+    },
+    {
+      "n": 80,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 9.024,
+            "p50": 8.175
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 0.816,
+            "p50": 0.085
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.246
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 13.589,
+            "p50": 7.982,
+            "p95": 11.998
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 1.054,
+            "p50": 0.096,
+            "p95": 1.028
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.306
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 8.141,
+            "p50": 5.345
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.11,
+            "p50": 0.068
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.232
+        }
+      ],
+      "close_ms": 9.599,
+      "append_ms": {
+        "n": 33,
+        "maximum": 2.173,
+        "p50": 0.944,
+        "p95": 1.897
+      },
+      "read_ms": {
+        "n": 639,
+        "maximum": 8.652,
+        "p50": 0.814,
+        "p95": 4.392,
+        "p99": 5.843
+      },
+      "peak_kib": 26516,
+      "wal": 4214792,
+      "seq": 685,
+      "bytes": 671744
+    },
+    {
+      "n": 8,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 5.216,
+            "p50": 2.1
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 0.743,
+            "p50": 0.11
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.073
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 4.961,
+            "p50": 2.008,
+            "p95": 2.405
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 1.788,
+            "p50": 0.107,
+            "p95": 0.946
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.087
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 2.149,
+            "p50": 2.127
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.124,
+            "p50": 0.044
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.075
+        }
+      ],
+      "close_ms": 2.971,
+      "append_ms": {
+        "n": 33,
+        "maximum": 4.098,
+        "p50": 0.99,
+        "p95": 3.703
+      },
+      "read_ms": {
+        "n": 216,
+        "maximum": 18.768,
+        "p50": 0.606,
+        "p95": 0.967,
+        "p99": 3.515
+      },
+      "peak_kib": 26516,
+      "wal": 1450272,
+      "seq": 45,
+      "bytes": 188416
+    },
+    {
+      "n": 24,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 3.27,
+            "p50": 2.651
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 0.129,
+            "p50": 0.118
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.158
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 3.609,
+            "p50": 2.674,
+            "p95": 2.912
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 0.127,
+            "p50": 0.109,
+            "p95": 0.127
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.177
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 2.709,
+            "p50": 2.514
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.11,
+            "p50": 0.073
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.149
+        }
+      ],
+      "close_ms": 5.782,
+      "append_ms": {
+        "n": 33,
+        "maximum": 1.988,
+        "p50": 0.976,
+        "p95": 1.182
+      },
+      "read_ms": {
+        "n": 648,
+        "maximum": 4.036,
+        "p50": 0.698,
+        "p95": 2.386,
+        "p99": 3.718
+      },
+      "peak_kib": 26516,
+      "wal": 2620352,
+      "seq": 53,
+      "bytes": 233472
+    },
+    {
+      "n": 80,
+      "profiles": [
+        {
+          "speed": 5,
+          "commit_ms": {
+            "n": 10,
+            "maximum": 8.076,
+            "p50": 5.195
+          },
+          "lag_ms": {
+            "n": 10,
+            "maximum": 5.431,
+            "p50": 0.118
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.257
+        },
+        {
+          "speed": 10,
+          "commit_ms": {
+            "n": 20,
+            "maximum": 10.453,
+            "p50": 4.823,
+            "p95": 8.079
+          },
+          "lag_ms": {
+            "n": 20,
+            "maximum": 0.163,
+            "p50": 0.108,
+            "p95": 0.122
+          },
+          "elapsed": 6.0,
+          "cpu_s": 0.296
+        },
+        {
+          "speed": 1,
+          "commit_ms": {
+            "n": 2,
+            "maximum": 4.85,
+            "p50": 4.509
+          },
+          "lag_ms": {
+            "n": 2,
+            "maximum": 0.102,
+            "p50": 0.072
+          },
+          "elapsed": 6.002,
+          "cpu_s": 0.226
+        }
+      ],
+      "close_ms": 9.063,
+      "append_ms": {
+        "n": 33,
+        "maximum": 3.534,
+        "p50": 0.957,
+        "p95": 2.639
+      },
+      "read_ms": {
+        "n": 642,
+        "maximum": 13.796,
+        "p50": 0.759,
+        "p95": 3.012,
+        "p99": 4.5
+      },
+      "peak_kib": 26516,
+      "wal": 4210672,
+      "seq": 685,
+      "bytes": 667648
+    }
+  ],
+  "before_wal_limit": {
+    "large_db_and_growth": [
+      "open 1 (450, 450) status (543, 348)",
+      "delta 1 (450, 450)",
+      "iterations 1 elapsed_s 0.798 cpu_s 0.374 p95_ms 0.986 p99_ms 1.351",
+      "fills 4 events_and_payload (1206, 240554) peak_rss_kib 21372 wal_bytes 4144752",
+      "detail (4330, 1684)",
+      "growth_bytes_1h 421888 30d_90d_MiB [289.69, 869.06]",
+      "replay 1207",
+      "open 8 (2977, 890) status (545, 349)",
+      "delta 8 (2972, 943)",
+      "iterations 8 elapsed_s 1.4 cpu_s 0.885 p95_ms 1.573 p99_ms 2.651",
+      "fills 32 events_and_payload (1234, 543131) peak_rss_kib 21628 wal_bytes 4136512",
+      "detail (4353, 1685)",
+      "growth_bytes_1h 868352 30d_90d_MiB [596.25, 1788.75]",
+      "replay 1235",
+      "population_s 10.46",
+      "rows [('signals', 300000), ('closed', 100000), ('decisions', 600000)]",
+      "large_db_bytes 172081152",
+      "status {} p50_p95_ms 0.39 0.482 raw_gzip (558, 346)",
+      "shadow/closed {} p50_p95_ms 0.698 0.94 raw_gzip (5925, 816)",
+      "shadow/closed next_page p50_p95_ms 0.706 0.861 raw_gzip (5912, 809)",
+      "signals {} p50_p95_ms 0.573 0.74 raw_gzip (3918, 622)",
+      "signals next_page p50_p95_ms 0.574 0.646 raw_gzip (3919, 620)",
+      "statistics cold_ms 1380.4 cpu_s 0.932 status_max_ms 4.98 peak_rss_kib 98600",
+      "full_chart 240",
+      "statistics {} p50_p95_ms 0.436 1.617 raw_gzip (10212, 3721)",
+      "reasons cold_ms 917.3 cpu_s 0.674 status_max_ms 4.03 peak_rss_kib 98600",
+      "reasons {} p50_p95_ms 0.429 1.774 raw_gzip (260, 260)",
+      "assets [('index.html', (5075, 2063)), ('app.js', (25379, 10445)), ('app.css', (6721, 2535))]"
+    ],
+    "burst": [
+      {
+        "n": 8,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 12.072,
+              "p50": 1.121,
+              "p95": 2.488,
+              "p99": 11.972
+            },
+            "lag_ms": null,
+            "elapsed": 0.47,
+            "cpu_s": 0.219
+          }
+        ],
+        "close_ms": 2.096,
+        "append_ms": {
+          "n": 301,
+          "maximum": 5.99,
+          "p50": 0.369,
+          "p95": 0.953,
+          "p99": 5.917
+        },
+        "read_ms": {
+          "n": 6,
+          "maximum": 0.826,
+          "p50": 0.561
+        },
+        "peak_kib": 21832,
+        "wal": 4132392,
+        "seq": 313,
+        "bytes": 294912
+      },
+      {
+        "n": 24,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 15.126,
+              "p50": 1.683,
+              "p95": 2.129,
+              "p99": 8.082
+            },
+            "lag_ms": null,
+            "elapsed": 0.563,
+            "cpu_s": 0.404
+          }
+        ],
+        "close_ms": 3.063,
+        "append_ms": {
+          "n": 301,
+          "maximum": 6.461,
+          "p50": 0.348,
+          "p95": 0.539,
+          "p99": 2.922
+        },
+        "read_ms": {
+          "n": 27,
+          "maximum": 2.65,
+          "p50": 0.51,
+          "p95": 1.985
+        },
+        "peak_kib": 22472,
+        "wal": 4148872,
+        "seq": 321,
+        "bytes": 339968
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 13.707,
+              "p50": 3.93,
+              "p95": 4.918,
+              "p99": 7.311
+            },
+            "lag_ms": null,
+            "elapsed": 1.24,
+            "cpu_s": 1.086
+          }
+        ],
+        "close_ms": 7.389,
+        "append_ms": {
+          "n": 301,
+          "maximum": 3.103,
+          "p50": 0.365,
+          "p95": 0.564,
+          "p99": 0.785
+        },
+        "read_ms": {
+          "n": 45,
+          "maximum": 7.263,
+          "p50": 0.9,
+          "p95": 6.26
+        },
+        "peak_kib": 23112,
+        "wal": 4206552,
+        "seq": 953,
+        "bytes": 770048
+      },
+      {
+        "n": 8,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 5.489,
+              "p50": 1.144,
+              "p95": 1.902,
+              "p99": 2.947
+            },
+            "lag_ms": null,
+            "elapsed": 0.378,
+            "cpu_s": 0.222
+          }
+        ],
+        "close_ms": 2.718,
+        "append_ms": {
+          "n": 301,
+          "maximum": 1.821,
+          "p50": 0.368,
+          "p95": 0.647,
+          "p99": 1.736
+        },
+        "read_ms": {
+          "n": 6,
+          "maximum": 1.965,
+          "p50": 0.599
+        },
+        "peak_kib": 23624,
+        "wal": 4136512,
+        "seq": 313,
+        "bytes": 294912
+      },
+      {
+        "n": 24,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 5.07,
+              "p50": 1.756,
+              "p95": 2.154,
+              "p99": 3.536
+            },
+            "lag_ms": null,
+            "elapsed": 0.551,
+            "cpu_s": 0.412
+          }
+        ],
+        "close_ms": 3.132,
+        "append_ms": {
+          "n": 301,
+          "maximum": 2.417,
+          "p50": 0.372,
+          "p95": 0.504,
+          "p99": 0.658
+        },
+        "read_ms": {
+          "n": 27,
+          "maximum": 2.557,
+          "p50": 0.701,
+          "p95": 2.419
+        },
+        "peak_kib": 23624,
+        "wal": 4148872,
+        "seq": 321,
+        "bytes": 339968
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 13.856,
+              "p50": 3.93,
+              "p95": 5.109,
+              "p99": 11.512
+            },
+            "lag_ms": null,
+            "elapsed": 1.257,
+            "cpu_s": 1.086
+          }
+        ],
+        "close_ms": 7.677,
+        "append_ms": {
+          "n": 301,
+          "maximum": 5.092,
+          "p50": 0.403,
+          "p95": 0.642,
+          "p99": 1.775
+        },
+        "read_ms": {
+          "n": 45,
+          "maximum": 8.758,
+          "p50": 0.938,
+          "p95": 6.859
+        },
+        "peak_kib": 23624,
+        "wal": 4231272,
+        "seq": 953,
+        "bytes": 770048
+      },
+      {
+        "n": 8,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 12.313,
+              "p50": 4.152,
+              "p95": 9.463,
+              "p99": 11.183
+            },
+            "lag_ms": null,
+            "elapsed": 1.388,
+            "cpu_s": 0.38
+          }
+        ],
+        "close_ms": 4.84,
+        "append_ms": {
+          "n": 301,
+          "maximum": 7.903,
+          "p50": 0.911,
+          "p95": 4.783,
+          "p99": 5.879
+        },
+        "read_ms": {
+          "n": 18,
+          "maximum": 3.781,
+          "p50": 0.629
+        },
+        "peak_kib": 23624,
+        "wal": 4120032,
+        "seq": 313,
+        "bytes": 294912
+      },
+      {
+        "n": 24,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 15.865,
+              "p50": 4.881,
+              "p95": 9.938,
+              "p99": 11.926
+            },
+            "lag_ms": null,
+            "elapsed": 1.677,
+            "cpu_s": 0.516
+          }
+        ],
+        "close_ms": 6.155,
+        "append_ms": {
+          "n": 301,
+          "maximum": 6.882,
+          "p50": 2.467,
+          "p95": 4.141,
+          "p99": 5.796
+        },
+        "read_ms": {
+          "n": 63,
+          "maximum": 6.783,
+          "p50": 0.716,
+          "p95": 5.275
+        },
+        "peak_kib": 23624,
+        "wal": 4148872,
+        "seq": 321,
+        "bytes": 339968
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": "burst",
+            "commit_ms": {
+              "n": 300,
+              "maximum": 26.059,
+              "p50": 7.255,
+              "p95": 14.071,
+              "p99": 21.552
+            },
+            "lag_ms": null,
+            "elapsed": 2.445,
+            "cpu_s": 1.464
+          }
+        ],
+        "close_ms": 13.5,
+        "append_ms": {
+          "n": 301,
+          "maximum": 17.956,
+          "p50": 0.843,
+          "p95": 1.897,
+          "p99": 3.279
+        },
+        "read_ms": {
+          "n": 90,
+          "maximum": 20.117,
+          "p50": 0.807,
+          "p95": 12.916
+        },
+        "peak_kib": 24248,
+        "wal": 4223032,
+        "seq": 953,
+        "bytes": 770048
+      }
+    ],
+    "pace_9s": [
+      {
+        "n": 8,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 10.358,
+              "p50": 2.725
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 2.441,
+              "p50": 0.087
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.087
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 24.966,
+              "p50": 1.958,
+              "p95": 5.605
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 0.621,
+              "p50": 0.09,
+              "p95": 0.572
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.12
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 12.328,
+              "p50": 4.343
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.178,
+              "p50": 0.057
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.094
+          }
+        ],
+        "close_ms": 2.968,
+        "append_ms": {
+          "n": 49,
+          "maximum": 4.4,
+          "p50": 0.779,
+          "p95": 4.356
+        },
+        "read_ms": {
+          "n": 321,
+          "maximum": 10.372,
+          "p50": 0.603,
+          "p95": 1.392,
+          "p99": 4.93
+        },
+        "peak_kib": 22064,
+        "wal": 1854032,
+        "seq": 61,
+        "bytes": 192512
+      },
+      {
+        "n": 24,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 10.379,
+              "p50": 3.016
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 0.29,
+              "p50": 0.097
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.25
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 4.759,
+              "p50": 2.873,
+              "p95": 4.611
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 0.345,
+              "p50": 0.129,
+              "p95": 0.199
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.302
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 4.789,
+              "p50": 3.141
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.196,
+              "p50": 0.101
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.281
+          }
+        ],
+        "close_ms": 4.434,
+        "append_ms": {
+          "n": 49,
+          "maximum": 3.607,
+          "p50": 0.989,
+          "p95": 1.286
+        },
+        "read_ms": {
+          "n": 963,
+          "maximum": 25.865,
+          "p50": 0.724,
+          "p95": 3.165,
+          "p99": 5.83
+        },
+        "peak_kib": 23344,
+        "wal": 3353712,
+        "seq": 69,
+        "bytes": 237568
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 28.623,
+              "p50": 5.248
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 0.113,
+              "p50": 0.096
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.386
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 15.804,
+              "p50": 5.044,
+              "p95": 9.688
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 3.756,
+              "p50": 0.101,
+              "p95": 0.937
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.454
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 6.11,
+              "p50": 6.069
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.126,
+              "p50": 0.102
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.336
+          }
+        ],
+        "close_ms": 13.467,
+        "append_ms": {
+          "n": 49,
+          "maximum": 4.946,
+          "p50": 0.988,
+          "p95": 1.98
+        },
+        "read_ms": {
+          "n": 963,
+          "maximum": 11.172,
+          "p50": 0.721,
+          "p95": 4.472,
+          "p99": 6.676
+        },
+        "peak_kib": 25592,
+        "wal": 4206552,
+        "seq": 701,
+        "bytes": 671744
+      },
+      {
+        "n": 8,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 3.105,
+              "p50": 1.909
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 0.119,
+              "p50": 0.103
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.096
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 17.341,
+              "p50": 2.175,
+              "p95": 4.841
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 0.761,
+              "p50": 0.097,
+              "p95": 0.527
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.151
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 3.23,
+              "p50": 2.173
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.098,
+              "p50": 0.093
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.082
+          }
+        ],
+        "close_ms": 2.745,
+        "append_ms": {
+          "n": 49,
+          "maximum": 5.302,
+          "p50": 0.933,
+          "p95": 2.186
+        },
+        "read_ms": {
+          "n": 321,
+          "maximum": 32.743,
+          "p50": 0.608,
+          "p95": 0.964,
+          "p99": 5.678
+        },
+        "peak_kib": 25720,
+        "wal": 1854032,
+        "seq": 61,
+        "bytes": 192512
+      },
+      {
+        "n": 24,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 6.866,
+              "p50": 2.691
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 0.897,
+              "p50": 0.108
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.245
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 6.448,
+              "p50": 2.639,
+              "p95": 5.532
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 1.637,
+              "p50": 0.109,
+              "p95": 0.496
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.29
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 2.671,
+              "p50": 2.639
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.112,
+              "p50": 0.107
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.245
+          }
+        ],
+        "close_ms": 4.329,
+        "append_ms": {
+          "n": 49,
+          "maximum": 4.38,
+          "p50": 0.967,
+          "p95": 2.787
+        },
+        "read_ms": {
+          "n": 963,
+          "maximum": 10.32,
+          "p50": 0.719,
+          "p95": 3.77,
+          "p99": 6.259
+        },
+        "peak_kib": 25720,
+        "wal": 3353712,
+        "seq": 69,
+        "bytes": 237568
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 8.1,
+              "p50": 5.244
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 1.124,
+              "p50": 0.115
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.522
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 9.474,
+              "p50": 5.271,
+              "p95": 6.931
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 0.223,
+              "p50": 0.112,
+              "p95": 0.166
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.524
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 6.324,
+              "p50": 6.147
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.08,
+              "p50": 0.049
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.377
+          }
+        ],
+        "close_ms": 9.07,
+        "append_ms": {
+          "n": 49,
+          "maximum": 2.506,
+          "p50": 1.093,
+          "p95": 1.753
+        },
+        "read_ms": {
+          "n": 954,
+          "maximum": 72.984,
+          "p50": 0.779,
+          "p95": 4.575,
+          "p99": 9.879
+        },
+        "peak_kib": 26344,
+        "wal": 4198312,
+        "seq": 701,
+        "bytes": 675840
+      },
+      {
+        "n": 8,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 3.313,
+              "p50": 2.1
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 0.156,
+              "p50": 0.101
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.123
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 9.312,
+              "p50": 2.313,
+              "p95": 8.846
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 2.446,
+              "p50": 0.114,
+              "p95": 2.05
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.147
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 2.856,
+              "p50": 2.635
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.19,
+              "p50": 0.103
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.1
+          }
+        ],
+        "close_ms": 3.958,
+        "append_ms": {
+          "n": 49,
+          "maximum": 7.557,
+          "p50": 1.032,
+          "p95": 6.417
+        },
+        "read_ms": {
+          "n": 321,
+          "maximum": 20.293,
+          "p50": 0.592,
+          "p95": 0.958,
+          "p99": 5.099
+        },
+        "peak_kib": 26472,
+        "wal": 1854032,
+        "seq": 61,
+        "bytes": 192512
+      },
+      {
+        "n": 24,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 4.23,
+              "p50": 3.001
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 0.232,
+              "p50": 0.117
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.254
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 5.231,
+              "p50": 2.722,
+              "p95": 5.219
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 0.232,
+              "p50": 0.128,
+              "p95": 0.177
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.295
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 5.507,
+              "p50": 2.936
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.103,
+              "p50": 0.09
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.247
+          }
+        ],
+        "close_ms": 4.671,
+        "append_ms": {
+          "n": 49,
+          "maximum": 3.38,
+          "p50": 1.003,
+          "p95": 1.797
+        },
+        "read_ms": {
+          "n": 963,
+          "maximum": 6.822,
+          "p50": 0.738,
+          "p95": 2.521,
+          "p99": 3.729
+        },
+        "peak_kib": 26472,
+        "wal": 3353712,
+        "seq": 69,
+        "bytes": 237568
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 15,
+              "maximum": 15.18,
+              "p50": 5.361
+            },
+            "lag_ms": {
+              "n": 15,
+              "maximum": 2.682,
+              "p50": 0.114
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.438
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 30,
+              "maximum": 8.514,
+              "p50": 5.2,
+              "p95": 7.039
+            },
+            "lag_ms": {
+              "n": 30,
+              "maximum": 0.446,
+              "p50": 0.104,
+              "p95": 0.161
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.495
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 3,
+              "maximum": 6.745,
+              "p50": 5.707
+            },
+            "lag_ms": {
+              "n": 3,
+              "maximum": 0.152,
+              "p50": 0.1
+            },
+            "elapsed": 9.0,
+            "cpu_s": 0.369
+          }
+        ],
+        "close_ms": 8.402,
+        "append_ms": {
+          "n": 49,
+          "maximum": 4.333,
+          "p50": 1.069,
+          "p95": 3.596
+        },
+        "read_ms": {
+          "n": 957,
+          "maximum": 23.568,
+          "p50": 0.792,
+          "p95": 3.463,
+          "p99": 6.844
+        },
+        "peak_kib": 26472,
+        "wal": 4190072,
+        "seq": 701,
+        "bytes": 671744
+      }
+    ],
+    "link": [
+      "clients 1 cold_status_s [2.695]",
+      "pages_ok 1 encoded_bytes_total 23634",
+      "manual restored_s 0.82",
+      "books 22 p95_ms 3.3454 max_ms 5.635",
+      "clients 3 cold_status_s [2.743, 2.661, 2.615]",
+      "pages_ok 3 encoded_bytes_total 72233",
+      "manual restored_s 0.821",
+      "auto restored_s 10.838",
+      "auto restored_s 11.025",
+      "books 26 p95_ms 4.643 max_ms 5.401",
+      "Chain OUTPUT (policy ACCEPT 751 packets, 186342 bytes)",
+      "    pkts      bytes target     prot opt in     out     source               destination         ",
+      "       7     1060 DROP       tcp  --  *      lo      0.0.0.0/0            0.0.0.0/0            statistic mode nth every 100 packet 99"
+    ],
+    "stalls": [
+      {
+        "stall": 2,
+        "states": [
+          [
+            "OK",
+            0.1
+          ],
+          [
+            "DEGRADED",
+            2.0
+          ]
+        ],
+        "close": [
+          "STOP",
+          -1.3826387171648367,
+          1800000006000
+        ],
+        "seq": 6
+      },
+      {
+        "stall": 10,
+        "states": [
+          [
+            "OK",
+            0.1
+          ],
+          [
+            "DEGRADED",
+            2.01
+          ],
+          [
+            "BLOCKED",
+            4.01
+          ]
+        ],
+        "close": [
+          "STOP",
+          -1.3826387171648367,
+          1800000006000
+        ],
+        "seq": 6
+      },
+      {
+        "stall": 60,
+        "states": [
+          [
+            "OK",
+            0.1
+          ],
+          [
+            "DEGRADED",
+            2.0
+          ],
+          [
+            "BLOCKED",
+            4.01
+          ]
+        ],
+        "close": [
+          "STOP",
+          -1.3826387171648367,
+          1800000006000
+        ],
+        "seq": 6
+      }
+    ],
+    "scheduler": [
+      "{'blocking': True, 'target_ms': 420, 'elapsed_ms': 426.06, 'heartbeats': 0, 'longest_gap_ms': 426.06, 'outcome': 'STOP'}",
+      "{'blocking': False, 'target_ms': 420, 'elapsed_ms': 421.92, 'heartbeats': 24, 'longest_gap_ms': 50.21, 'outcome': 'STOP'}"
+    ],
+    "soak_smoke": "elapsed 24.094923471002403 reads {'n': 3, 'maximum': 0.778, 'p50': 0.49} replay {'seq': 43, 'digest': '99ecf4ddbe8f3a62de8c8553b88ff4c6a18c3b23f6f9ef5877779c8527176027'}"
+  },
+  "early_capacity_only": {
+    "pace_80": [
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 50,
+              "maximum": 18.107,
+              "p50": 5.663,
+              "p95": 10.527
+            },
+            "lag_ms": {
+              "n": 50,
+              "maximum": 24.99,
+              "p50": 0.096,
+              "p95": 1.259
+            },
+            "elapsed": 29.41,
+            "cpu_s": 1.312
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 100,
+              "maximum": 12.713,
+              "p50": 5.062,
+              "p95": 9.111,
+              "p99": 11.851
+            },
+            "lag_ms": {
+              "n": 100,
+              "maximum": 3.657,
+              "p50": 0.1,
+              "p95": 0.153,
+              "p99": 3.628
+            },
+            "elapsed": 29.705,
+            "cpu_s": 1.549
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 10,
+              "maximum": 7.849,
+              "p50": 4.996
+            },
+            "lag_ms": {
+              "n": 10,
+              "maximum": 0.118,
+              "p50": 0.091
+            },
+            "elapsed": 27.005,
+            "cpu_s": 1.088
+          }
+        ],
+        "close_ms": 13.285,
+        "append_ms": {
+          "n": 161,
+          "maximum": 8.454,
+          "p50": 0.983,
+          "p95": 1.704,
+          "p99": 5.432
+        },
+        "read_ms": {
+          "n": 3048,
+          "maximum": 34.642,
+          "p50": 0.792,
+          "p95": 3.817,
+          "p99": 6.853
+        },
+        "peak_kib": 25960,
+        "wal": 4190072,
+        "seq": 813,
+        "bytes": 716800
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 50,
+              "maximum": 41.539,
+              "p50": 5.225,
+              "p95": 10.346
+            },
+            "lag_ms": {
+              "n": 50,
+              "maximum": 1.888,
+              "p50": 0.109,
+              "p95": 0.66
+            },
+            "elapsed": 29.41,
+            "cpu_s": 1.362
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 100,
+              "maximum": 13.492,
+              "p50": 4.927,
+              "p95": 8.654,
+              "p99": 11.151
+            },
+            "lag_ms": {
+              "n": 100,
+              "maximum": 4.527,
+              "p50": 0.105,
+              "p95": 0.502,
+              "p99": 2.773
+            },
+            "elapsed": 29.705,
+            "cpu_s": 1.603
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 10,
+              "maximum": 10.178,
+              "p50": 4.835
+            },
+            "lag_ms": {
+              "n": 10,
+              "maximum": 0.708,
+              "p50": 0.112
+            },
+            "elapsed": 27.005,
+            "cpu_s": 1.177
+          }
+        ],
+        "close_ms": 8.762,
+        "append_ms": {
+          "n": 161,
+          "maximum": 4.388,
+          "p50": 1.03,
+          "p95": 2.051,
+          "p99": 4.349
+        },
+        "read_ms": {
+          "n": 3054,
+          "maximum": 23.353,
+          "p50": 0.799,
+          "p95": 3.89,
+          "p99": 6.436
+        },
+        "peak_kib": 26280,
+        "wal": 4231272,
+        "seq": 813,
+        "bytes": 716800
+      },
+      {
+        "n": 80,
+        "profiles": [
+          {
+            "speed": 5,
+            "commit_ms": {
+              "n": 50,
+              "maximum": 16.244,
+              "p50": 4.964,
+              "p95": 9.657
+            },
+            "lag_ms": {
+              "n": 50,
+              "maximum": 4.705,
+              "p50": 0.11,
+              "p95": 0.21
+            },
+            "elapsed": 29.405,
+            "cpu_s": 1.255
+          },
+          {
+            "speed": 10,
+            "commit_ms": {
+              "n": 100,
+              "maximum": 92.858,
+              "p50": 6.342,
+              "p95": 11.404,
+              "p99": 14.004
+            },
+            "lag_ms": {
+              "n": 100,
+              "maximum": 6.264,
+              "p50": 0.099,
+              "p95": 0.993,
+              "p99": 5.82
+            },
+            "elapsed": 29.709,
+            "cpu_s": 1.538
+          },
+          {
+            "speed": 1,
+            "commit_ms": {
+              "n": 10,
+              "maximum": 9.044,
+              "p50": 5.76
+            },
+            "lag_ms": {
+              "n": 10,
+              "maximum": 2.43,
+              "p50": 0.12
+            },
+            "elapsed": 27.006,
+            "cpu_s": 1.197
+          }
+        ],
+        "close_ms": 9.254,
+        "append_ms": {
+          "n": 161,
+          "maximum": 85.607,
+          "p50": 1.027,
+          "p95": 3.386,
+          "p99": 6.84
+        },
+        "read_ms": {
+          "n": 3045,
+          "maximum": 93.494,
+          "p50": 0.784,
+          "p95": 4.359,
+          "p99": 6.782
+        },
+        "peak_kib": 26352,
+        "wal": 4206552,
+        "seq": 813,
+        "bytes": 716800
+      }
+    ]
+  }
+}
