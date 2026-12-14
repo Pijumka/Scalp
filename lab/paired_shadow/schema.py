@@ -17,6 +17,8 @@ PROTOCOL = (HERE / "protocol.json").read_bytes()
 if hashlib.sha256(PROTOCOL).hexdigest() != PIN:
     raise ValueError("unregistered protocol")
 H = json.loads(PROTOCOL)
+RELEASE = "G4.1a"
+VERSION = "1.0.1"  # Validator release, independent of the preregistered H01 protocol.
 
 # Process-local accident guard for the CLI and the duration of each G4 test.
 _offline = 0
@@ -24,7 +26,7 @@ _offline = 0
 
 def _deny(event, args):
     if _offline and event.startswith("socket."):
-        raise PermissionError("offline G4.1")
+        raise PermissionError(f"offline {RELEASE}")
 
 
 sys.addaudithook(_deny)
@@ -127,6 +129,8 @@ def payload(event):
         ints(d, "ns hi")
         token(d["id"])
         require(d["boot"] == boot and d["ns"] == ns, "READY clock")
+        # Both endpoints are UTC milliseconds. Monotonic ns only orders local events.
+        require(d["hi"] >= event["utc_ms"], "READY hi < utc_ms (UTC ms)")
         return
     if kind == "SCAN":
         fields(d, CLOCK + "symbol iv bar_close_ms input_ns signal_ns bar_request_lower "
@@ -169,6 +173,9 @@ def payload(event):
     require(d["symbol"] in rules.SYMBOLS, "unsupported symbol")
     for key in ("trusted", "health_blocks", extra):
         require(type(d[key]) is bool, "boolean " + key)
+    if kind == "SCAN" and d["trusted"]:
+        # A request's lower UTC bound cannot follow the decision's upper UTC bound.
+        require(d["bar_request_lower"] <= d["hi"], "SCAN bar_request_lower > hi (UTC ms)")
 
 
 def records(raw):

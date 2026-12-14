@@ -1,9 +1,9 @@
-"""Offline G4.1 command line."""
+"""Offline G4.1a command line."""
 import argparse
 from pathlib import Path
 import sys
 
-from .schema import HERE, PROTOCOL, offline
+from .schema import HERE, PROTOCOL, RELEASE, offline
 
 
 def main(args=None):
@@ -35,7 +35,7 @@ def main(args=None):
                 print(bundle.create(a.out, raw, protocol), end="")
             return 0
         except (ValueError, KeyError, TypeError, OSError, ArithmeticError, RecursionError) as exc:
-            print("G4.1 error", exc, file=sys.stderr)
+            print(RELEASE, "error", exc, file=sys.stderr)
             return 1
 
 

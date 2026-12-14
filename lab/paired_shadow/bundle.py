@@ -12,7 +12,7 @@ from scalp_v011 import execution, rules
 
 from .metrics import summarize
 from .replay import pairs, replay
-from .schema import HERE, ROOT, H, PIN, PROTOCOL, fields, ints, pack, parse, require
+from .schema import HERE, ROOT, H, PIN, PROTOCOL, RELEASE, VERSION, fields, ints, pack, parse, require
 
 FILES = {"version.json", "protocol.json", "journal.jsonl", "cards.jsonl", "outside.jsonl",
          "mapping.jsonl", "outcomes.jsonl", "delayed_outcomes.jsonl", "pairs.jsonl",
@@ -35,13 +35,14 @@ def version():
                 "dependency mismatch " + name)
         modules[name] = H["modules"][name]
     require(modules == H["modules"], "missing local dependency")
-    locked = dict(profile=H["profile"], version=H["version"], python=H["python"],
+    locked = dict(profile=H["profile"], release=RELEASE, version=VERSION, python=H["python"],
+                  protocol_version=H["version"],
                   protocol_sha256=PIN, dependencies=modules,
                   sources={p.name: digest(p.read_bytes()) for p in HERE.glob("*.py")
                            if not p.name.startswith("test_")},
                   fixtures={p.name: digest(p.read_bytes()) for p in (HERE/"fixtures").glob("*.jsonl")})
     data = pack(locked)
-    require(data == (HERE / "version.json").read_bytes(), "G4.1 release mismatch")
+    require(data == (HERE / "version.json").read_bytes(), f"{RELEASE} release mismatch")
     return data
 
 

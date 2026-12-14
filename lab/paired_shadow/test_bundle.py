@@ -32,6 +32,8 @@ class Release(Offline):
 
     def test_01_registered_imports_profile_and_socket_guard(self):
         locked = parse(bundle.version())
+        self.assertEqual(("G4.1a", "1.0.1", "1.0.0"),
+                         (locked["release"], locked["version"], locked["protocol_version"]))
         self.assertEqual(PIN, locked["protocol_sha256"])
         self.assertEqual(H["modules"], locked["dependencies"])
         self.assertEqual(("H01-OBI5-v1", False, False), (H["id"], H["network"], H["eligible"]))
@@ -85,7 +87,7 @@ class Release(Offline):
         for name, old, new in [
             ("cards.jsonl", b"BALANCED", b"ALIGNED"), ("outcomes.jsonl", b"C3", b"C9"),
             ("pairs.jsonl", b'"id":"C1"', b'"id":"C2"'),
-            ("summary.json", b'"K":4', b'"K":7'), ("version.json", b"1.0.0", b"1.0.1"),
+            ("summary.json", b'"K":4', b'"K":7'), ("version.json", b"1.0.1", b"1.0.0"),
             ("journal.jsonl", b'"T":1767225599918', b'"T":1'),
             ("fee_pairs.jsonl", b'"included":true', b'"included":false'),
             ("delayed_outcomes.jsonl", b'"id":"C1"', b'"id":"C3"')]:
@@ -140,3 +142,103 @@ class Release(Offline):
     def test_10_fixture_provenance(self):
         for name, expected in fixtures().items():
             self.assertEqual(expected, (HERE/"fixtures"/(name+".jsonl")).read_bytes())
+
+    def replay_copy(self, raw):
+        source = self.root / "copy.jsonl"
+        source.write_bytes(raw)
+        return main(["replay", "--input", str(source), "--protocol", str(HERE/"protocol.json"),
+                     "--out", str(self.folder)])
+
+    def assert_complete(self, raw):
+        self.assertEqual(0, self.replay_copy(raw), self.stderr.getvalue())
+        self.assertTrue((self.folder/"COMPLETE").is_file())
+        self.assertEqual(0, main(["verify", "--run", str(self.folder)]))
+        return parse((self.folder/"summary.json").read_bytes())
+
+    def assert_bad_clock(self, raw, expected):
+        with redirect_stderr(StringIO()) as errors:
+            self.assertNotEqual(0, self.replay_copy(raw))
+        self.assertIn(expected, errors.getvalue())
+        self.assertFalse((self.folder/"COMPLETE").exists())
+        self.assertNotEqual(0, main(["verify", "--run", str(self.folder)]))
+
+        # A rehashed journal inside a complete current-version run must also fail
+        # through schema validation, not just because an artifact is missing.
+        self.folder = self.root / (self.folder.name + "-sealed")
+        self.assert_complete(self.raw)
+        (self.folder/"journal.jsonl").write_bytes(raw)
+        reseal(self.folder)
+        with redirect_stderr(StringIO()) as errors:
+            self.assertNotEqual(0, main(["verify", "--run", str(self.folder)]))
+        self.assertIn(expected, errors.getvalue())
+
+    def test_11_ready_before_own_utc(self):
+        rows = list(map(parse, self.raw.splitlines()))
+        rows[11]["data"]["hi"] = 1767225900000
+        rows[12]["data"]["q"]["ts"] = 1767225900005
+        self.assert_bad_clock(bundle.jsonl(rows), "line 12: READY hi < utc_ms")
+
+    def test_11_trusted_scan_future_request(self):
+        rows = list(map(parse, self.raw.splitlines()))
+        rows[10]["data"]["bar_request_lower"] = 1767225960000
+        self.assert_bad_clock(bundle.jsonl(rows), "line 11: SCAN bar_request_lower > hi")
+
+    def test_11_control_pre_signal_then_drift(self):
+        rows = list(map(parse, self.raw.splitlines()))
+        rows[12]["data"]["q"]["ts"] = 1767225900005
+        s = self.assert_complete(bundle.jsonl(rows))
+        c2 = parse((self.folder/"outcomes.jsonl").read_bytes().splitlines()[1])
+        self.assertEqual([[13, "PRE_SIGNAL_QUOTE"]], c2["waits"])
+        self.assertEqual((14, ["PRICE_DRIFT"]), (c2["price_seq"], c2["reasons"]))
+        self.assertEqual(4, s["holdout"]["all"]["K"])
+        self.assertAlmostEqual(-.558081601194, s["primary_R"], delta=1e-12)
+
+    def test_11_utc_bounds_minus_equal_plus_one_ms(self):
+        for kind in ("READY", "SCAN"):
+            for delta in (-1, 0, 1):
+                with self.subTest(kind=kind, delta=delta):
+                    self.folder = self.root / f"{kind}-{delta}"
+                    rows = list(map(parse, self.raw.splitlines()))
+                    if kind == "READY":
+                        r = rows[11]
+                        r["data"]["hi"] = r["utc_ms"] + delta
+                        bad = delta < 0
+                        message = "line 12: READY hi < utc_ms"
+                    else:
+                        # Keep request > closed bar even on the -1 ms side.
+                        d = rows[10]["data"]
+                        d["hi"] += 5
+                        d["bar_request_lower"] = d["hi"] + delta
+                        bad = delta > 0
+                        message = "line 11: SCAN bar_request_lower > hi"
+                    if bad:
+                        self.assert_bad_clock(bundle.jsonl(rows), message)
+                    else:
+                        s = self.assert_complete(bundle.jsonl(rows))
+                        self.assertEqual(4, s["holdout"]["all"]["K"])
+                        self.assertAlmostEqual(-.244132070142, s["primary_R"], delta=1e-12)
+
+    def test_11_untrusted_scan_stays_outside_pool(self):
+        rows = list(map(parse, self.raw.splitlines()[:11]))
+        rows[10]["data"].update(trusted=False, bar_request_lower=1767225960000)
+        s = self.assert_complete(bundle.jsonl(rows))
+        self.assertEqual(1, s["candidates"])
+        self.assertEqual({"INVALID_INPUT_TIME": 1}, s["outside_reasons"])
+
+    def test_11_unchanged_original_summaries_and_stresses(self):
+        expected = {
+            "C1-C6": (4, 6, -.2441320701416041,
+                      "13638ee2c6a22a94bd0cb491b4673ccf239112d97d88f8186a10a740586c797b"),
+            "short": (2, 2, 0,
+                      "4e6b28e12b4d1a4ac87dc4a7aba8eac31e3e03ea338ec3c60f740898d4f4a429"),
+            "blocks": (52, 55, .07785570308901768,
+                       "85ed651a08f6cdba7edc6e1fc8b8b06493ad87936481d7ddabb20646343a49d3"),
+        }
+        for name, (k, n, effect, digest) in expected.items():
+            with self.subTest(name=name):
+                self.folder = self.root / name
+                s = self.assert_complete((HERE/"fixtures"/(name+".jsonl")).read_bytes())
+                a = s["holdout"]["all"]
+                self.assertEqual((k, n), (a["K"], a["N"]))
+                self.assertAlmostEqual(effect, s["primary_R"], delta=1e-12)
+                self.assertEqual(digest, bundle.digest((self.folder/"summary.json").read_bytes()))

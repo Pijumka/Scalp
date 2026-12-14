@@ -169,11 +169,21 @@ class Timing(Offline):
         self.assertEqual([[5, "NOT_READY"]], path(events)[1]["C1"]["waits"])
         r = ready()
         r["data"]["hi"] = START-1
-        self.assertEqual([[6, "NOT_READY"]], path(book()+[scan(), r, rest()])[1]["C1"]["waits"])
+        with self.assertRaisesRegex(ValueError, "line 5: READY hi < utc_ms"):
+            path(book()+[scan(), r, rest()])
         with self.assertRaises(ValueError):
             path(book()+[scan(), ready(i=2)])
         with self.assertRaises(ValueError):
             path(book()+[scan(), ready(), ready()])
+
+    def test_05_valid_overlapping_clocks_still_wait(self):
+        decision, r = scan(), ready()
+        decision["data"]["hi"] = START + 15
+        self.assertEqual(r["utc_ms"], r["data"]["hi"])
+        self.assertLess(r["data"]["hi"], decision["data"]["hi"])
+        out = path(book()+[decision, r, rest()])[1]["C1"]
+        self.assertEqual([[6, "NOT_READY"]], out["waits"])
+        self.assertNotIn("plan", out)
 
     def test_05_plan_once_and_all_reasons(self):
         wide = rest(price=(100, 102))
