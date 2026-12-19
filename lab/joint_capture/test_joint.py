@@ -448,7 +448,8 @@ class Packets(OfflineCase):
         for kind in ("PREPARE", "PUBLISH"):
             retime(item(rows, kind, "book.3080"), 3350)
         self.capture(rows)
-        self.assertEqual(T+3151, self.journal[6]["data"]["confirmation_upper"])
+        self.assertEqual(T+3151, self.links[6]["sources"]["packet"]["projected_upper"])
+        self.assertEqual(T+3150, self.journal[6]["data"]["confirmation_upper"])
         self.assertEqual(T+3170, self.journal[6]["data"]["q"]["ts"])
         self.assertEqual([7, "UNCONFIRMED_EXCHANGE_TIME"], self.out[0]["waits"][-1])
         self.assertIsNone(self.pairs[0]["r_A"])

@@ -29,7 +29,7 @@ CONTRACT = dict(profile=PROFILE, version="1.0.0", origin="SYNTHETIC_ONLY", pytho
 def release():
     require(bundle.digest(bundle.version()) == PAIRED_PIN, "unexpected G4.1a version")
     sources = {p.name: bundle.digest(p.read_bytes()) for p in sorted(HERE.glob("*.py"))}
-    return dict(contract=CONTRACT, sources=sources)
+    return dict(contract=CONTRACT, validator="G4.2a-1.0.1", sources=sources)
 
 
 def envelope(r, seq, previous):

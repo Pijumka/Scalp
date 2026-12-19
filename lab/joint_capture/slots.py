@@ -159,6 +159,7 @@ class Slots:
                           initial_state=a["state_raw"], control=self.control,
                           signal=a["signal_raw"], requests=a["sources"])
         outside = model.pool.outside[n:]
+        self.joint.check_depth_receipt(r, link)
         if any("INVALID_INPUT_TIME" in x["reasons"] for x in outside):
             self.joint.loss("INVALID_INPUT_TIME", attempt=a["id"])
         for cid in link["ids"]:

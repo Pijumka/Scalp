@@ -217,7 +217,11 @@ def verify(folder):
 def show(folder, cid):
     folder = Path(folder)
     checked(folder)
+    quality = parse((folder/"quality.json").read_bytes())
     display = bundle.show(folder/"paired", cid)
+    if quality["status"] == "INCOMPLETE":
+        display = ("G4.2a INCOMPLETE · effect_R=null · только диагностика\n"
+                   + pack(quality["losses"]).decode() + display)
     with (folder/"candidates.jsonl").open("rb") as f:
         rows = [r for line in f if (r := parse(line))["id"] == cid]
     require(len(rows) == 1, "candidate link mismatch")

@@ -1,7 +1,7 @@
 """Chronological dispatcher. Source and persistence are independent of this state."""
 from collections import Counter
 
-from lab.paired_shadow.schema import fields, require, ints, token, pack
+from lab.paired_shadow.schema import H, fields, require, ints, token, pack
 from scalp_v011 import execution
 
 from . import profile
@@ -21,6 +21,7 @@ class Joint:
         self.pending = {}
         self.used = set()
         self.depth = {}
+        self.diff_receipts = {}
         self.buffered = self.peak_bytes = self.peak_count = 0
         self.funding = {}
         self.started = {kind: set() for kind in self.polls}
@@ -29,6 +30,12 @@ class Joint:
         self.sink.append("schedule", pack(dict(slots=sorted(expected),
                               polls_ns={k: list(v) for k, v in self.polls.items()})))
         self.sink.sync("schedule")
+        self.observe_clock(first)
+
+    def observe_clock(self, r):
+        self.current = r["raw_seq"]
+        if not r["trusted"]:
+            self.loss("CLOCK_UNCERTAIN", event=r["type"])
 
     def log(self, name, data):
         self.sink.append(name, pack(dict(raw_seq=self.current, **data)))
@@ -50,6 +57,7 @@ class Joint:
         require(self.buffered <= LIMITS["queue_bytes"], "queue byte limit")
         self.peak_bytes = max(self.peak_bytes, self.buffered)
         msg.update(size=size, decoded=decoded, received_ns=r["mono_ns"], status=status)
+        msg["receipt_hi"] = r["hi"] if r["trusted"] else None
         msg["ref"]["receive"] = self.current
         if status != "OK":
             self.loss(status, request=msg["ref"].copy())
@@ -123,13 +131,20 @@ class Joint:
         require(msg["feed"] == BOOK and "prepare" not in msg["ref"], "invalid preparation")
         before = stamp(r)
         queued = before["ns"] - msg["received_ns"]
-        upper = before["hi"] - queued*9999//10_000_000_000
-        require(upper >= 0, "invalid projected UTC")
+        # Queueing may tighten a trusted receipt bound, never expand it.
+        projected = before["hi"] - queued*9999//10_000_000_000 if before["trusted"] else None
+        if projected is not None:
+            require(projected >= 0, "invalid projected UTC")
+        receipt = msg["receipt_hi"]
+        usable = receipt is not None and projected is not None
+        upper = min(receipt, projected) if usable else 0
         watch = [s for s in self.symbols if self.model.base.active.get(s)]
         wait = execution.confirmation_wait_ms(before, [
-            q["ts"] for s, q in (msg["decoded"] or {}).items() if s in watch and q["ts"] <= upper])
-        msg["ref"].update(prepare=self.current, queued_ns=queued, confirmation_wait_ms=wait)
-        msg.update(upper=upper, due=before["ns"] + wait*MS, funds=self.funding.copy())
+            q["ts"] for s, q in (msg["decoded"] or {}).items()
+            if usable and s in watch and q["ts"] <= upper])
+        msg["ref"].update(prepare=self.current, queued_ns=queued, confirmation_wait_ms=wait,
+                          projected_upper=projected, receipt_upper=receipt)
+        msg.update(upper=upper, usable=usable, due=before["ns"] + wait*MS, funds=self.funding.copy())
 
     def book(self, r, msg, rows):
         require("due" in msg and r["mono_ns"] >= msg["due"], "unprepared or confirmation pending")
@@ -137,6 +152,8 @@ class Joint:
         for s in self.symbols:
             q = rows.get(s)
             source = msg["status"] if msg["status"] != "OK" else "KNOWN" if q else "GAP"
+            if q and not msg["usable"]:
+                q, source = None, "UNKNOWN"
             fund, ref = msg["funds"].get(s, (None, None))
             if fund is None:
                 self.loss("FUNDING_UNAVAILABLE", symbol=s, packet=msg["ref"])
@@ -148,6 +165,20 @@ class Joint:
             if error and q:
                 self.loss(error, symbol=s, packet=msg["ref"])
             self.model.emit(r, "REST", data, packet=msg["ref"], funding=ref, control=self.slots.control)
+
+    def check_depth_receipt(self, r, link):
+        # G1 sees publication time. Check actual receipt separately, including a
+        # buffered diff applied at snapshot time. Keep G4.1a output diagnostic.
+        book = link["book"]
+        if not link["ids"] or not book or book["status"] != "SYNCED":
+            return
+        s = link["symbol"]
+        g, u, received, raw = self.diff_receipts[s]
+        require((g, u) == (book["g"], book["u"]), "unmatched depth receipt")
+        age = r["mono_ns"] - received
+        if age >= H["depth"]["stale_ms"] * MS:
+            self.loss("DEPTH_RECEIPT_STALE", symbol=s, generation=g, u=u, frame_raw=raw,
+                      age_ns=age, ids=link["ids"], seq=link["seq"])
 
     def publish(self, r):
         d = r["data"]
@@ -165,6 +196,10 @@ class Joint:
             if msg["status"] != "OK":
                 return
             link = self.model.emit(r, "DEPTH", msg["decoded"], message=msg["ref"])
+            if feed == "diff" and link["g1"]["action"] in ("APPLIED", "BUFFERED"):
+                row = msg["decoded"]
+                self.diff_receipts[row["s"]] = (row["g"], row["u"], msg["received_ns"],
+                                                msg["ref"]["receive"])
             if link["g1"]["action"] in ("INVALID", "IGNORED_INVALID", "IGNORED_OLD"):
                 self.loss(link["g1"]["action"], detail=link["book"]["reason"], seq=link["seq"])
         elif feed == "klines":
@@ -179,15 +214,21 @@ class Joint:
                 self.loss("PACKET_MISSING", feed=feed, symbols=missing)
             if feed == FUND:
                 # A failed/missing refresh is unknown. A packet already prepared is immutable.
-                self.funding = {s: (rows.get(s), msg["ref"]) for s in self.symbols}
+                for s in self.symbols:
+                    value = rows.get(s)
+                    if msg["receipt_hi"] is None:
+                        value = None
+                    elif value and value["ts"] > msg["receipt_hi"]:
+                        self.loss("FUNDING_AFTER_RECEIPT", symbol=s, packet=msg["ref"],
+                                  ts=value["ts"], receipt_upper=msg["receipt_hi"])
+                        value = None
+                    self.funding[s] = (value, msg["ref"])
             else:
                 self.book(r, msg, rows)
 
     def accept(self, r):
-        self.current = r["raw_seq"]
+        self.observe_clock(r)
         t = r["type"]
-        if not r["trusted"]:
-            self.loss("CLOCK_UNCERTAIN", event=t)
         if t in ("STATE", "BEGIN", "SIGNAL", "DISPATCH", "ACK"):
             self.slots.event(r)
         elif t in ("CONNECT", "DISCONNECT"):
@@ -204,7 +245,7 @@ class Joint:
             raise ValueError("unexpected raw event")
 
     def close(self, end):
-        self.current = end["raw_seq"]
+        self.observe_clock(end)
         reason = end["data"]["reason"]
         if reason != "WINDOW_END":
             self.loss(reason)
