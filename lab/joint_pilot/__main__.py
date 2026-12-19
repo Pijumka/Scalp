@@ -1,0 +1,85 @@
+"""G4.3 CLI. There is no implicit default command or network resumption."""
+import sys
+
+from . import archive
+
+USAGE = """python3.12 -B -m lab.joint_pilot
+  demo --out NEW
+  replay --input RAW --out NEW
+  show --run DIR
+  verify --run DIR
+  capture --allow-public-network --symbol BTCUSDT --seconds 60 --out NEW"""
+OPTIONS = {"demo": {"--out"}, "show": {"--run"}, "verify": {"--run"},
+           "replay": {"--input", "--out"},
+           "capture": {"--allow-public-network", "--symbol", "--seconds", "--out"}}
+
+
+def parse(argv):
+    args = iter(argv)
+    cmd = next(args, "")
+    required = OPTIONS.get(cmd)
+    if not required:
+        raise ValueError
+    seen = {}
+    for arg in args:
+        if arg not in required or arg in seen:
+            raise ValueError
+        val = "yes" if arg == "--allow-public-network" else next(args, "")
+        if not val or val.startswith("-") or "\0" in val:
+            raise ValueError
+        seen[arg] = val
+    if seen.keys() != required:
+        raise ValueError
+    if cmd == "capture" and (seen["--seconds"] != "60" or seen["--symbol"] != "BTCUSDT"):
+        raise ValueError
+    return cmd, seen
+
+
+def main(argv=None):
+    if sys.version_info[:2] != (3, 12):
+        print("Python 3.12 required", file=sys.stderr)
+        return 2
+    try:
+        cmd, opts = parse(sys.argv[1:] if argv is None else argv)
+    except ValueError:
+        print(USAGE, file=sys.stderr)
+        return 2
+    try:
+        if cmd == "capture":
+            from .live import capture
+            q = capture(opts["--out"])
+        elif cmd == "demo":
+            from .demo import demo
+            q = demo(opts["--out"])
+        elif cmd == "replay":
+            q = archive.replay(opts["--input"], opts["--out"])
+        else:
+            q = archive.verify(opts["--run"])
+            print("integrity verified")
+        print(q["origin"], q["capture"], q["quality"])
+        print("BTCUSDT · eligible=false · effect_R=null")
+        for key in ("observe", "final"):
+            row = q[key]
+            if row:
+                print(key, row["status"], "u", row["u"], "age_ns", row["age_ns"])
+        print("diff", q["counts"]["diff"], "missed", q["counts"]["missed"])
+        if q["losses"]:
+            print("losses", q["losses"])
+        if cmd == "show":
+            print(archive.pack(q).decode().rstrip())
+            measured = archive.resources(opts["--run"])
+            print("resources", archive.pack(measured).decode().rstrip())
+            if measured["interface"]:
+                print("RX/TX include other traffic on this interface")
+        return int(q["quality"] != "COMPLETE")
+    except FileExistsError:
+        print("ERROR output already exists", file=sys.stderr)
+        return 2
+    except Exception as exc:
+        # Never echo remote text or arbitrary bytes from an unverified journal.
+        print("ERROR incomplete or invalid run", type(exc).__name__, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
