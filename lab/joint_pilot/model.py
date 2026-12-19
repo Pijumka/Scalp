@@ -62,6 +62,10 @@ class Minute:
         else:
             require(r["mono_ns"] >= self.last["mono_ns"] and
                     all(r[k] == self.first[k] for k in ("run_id", "boot_id")), "timeline")
+            # The dispatcher samples synchronously. A later sample cannot begin
+            # before the previous clock read ended, even with a wide UTC bound.
+            require(r["mono_ns"] - self.last["mono_ns"] >= self.last["span_ns"],
+                    "overlapping clock samples")
         if not r["trusted"]:
             self.bad_clock = True
             self.loss("CLOCK_UNCERTAIN", event=kind)
@@ -95,6 +99,9 @@ class Minute:
             # Freeze BEFORE the first post-cut input, even if OBSERVE wakes up late.
             if self.cut is None and self.observe is None and self.offset > CUT:
                 self.cut = self.view(CUT)
+            # Preserve the cut first. Test the previous receipt BEFORE a frame
+            # can replace it. A late STOP cannot extend the measured window.
+            self.expire_receipt(min(self.offset, WINDOW))
         if kind == "STOP":
             return self.finish(d)
         require(self.start and self.offset < WINDOW, "outside window")
@@ -244,10 +251,10 @@ class Minute:
             if name in ("bookTicker", "premiumIndex"):
                 if not rx["trusted"] or not r["trusted"]:
                     raise g2.Fault("UNTRUSTED_REST")
-                hi = rx["hi"]
+                hi = p.market_upper(rx)
                 m["receipt_hi"] = hi
                 if name == "bookTicker":
-                    projected = r["hi"] - (r["mono_ns"]-rx["mono_ns"])*9999//10_000_000_000
+                    projected = p.market_upper(r) - (r["mono_ns"]-rx["mono_ns"])*9999//10_000_000_000
                     m.update(projected_hi=projected, upper=min(hi, projected))
                     if obj["time"] > m["upper"]:
                         raise g2.Fault("UNCONFIRMED_EXCHANGE_TIME")
@@ -261,6 +268,16 @@ class Minute:
                 self.loss("SERVER_DENIAL", receive=m["receive"])
         except (ValueError, KeyError, TypeError, RecursionError, ArithmeticError, IndexError):
             m["error"] = "INVALID_"+name.upper()
+
+    def expire_receipt(self, at):
+        book = self.engine.books.get(SYMBOL)
+        if book is None or book.status != "SYNCED" or not self.arrivals:
+            return
+        last = self.arrivals[-1]
+        if at - last >= g2.CONFIG.stale_ms * MS:
+            book.invalidate("STALE")
+            self.loss("STALE", source="WS_RECEIPT", at_ns=at,
+                      last_rx_ns=last, gap_ns=at-last)
 
     def step(self, op, at, obj=None):
         if self.opened is None:
@@ -276,7 +293,10 @@ class Minute:
         if view["status"] == "INVALID" and valid:
             self.loss(view["reason"], at_ns=at)
         if self.synced is None and view["status"] == "SYNCED":
-            self.synced = at
+            # A bridge or a buffered diff may already be stale on first use.
+            self.expire_receipt(at)
+            if self.engine.books[SYMBOL].status == "SYNCED":
+                self.synced = at
         return result["action"]
 
     def publish(self, d):
@@ -333,6 +353,8 @@ class Minute:
         self.sink("links", link)
 
     def view(self, at):
+        # A late OBSERVE can reconstruct a cut strictly between two raw events.
+        self.expire_receipt(at)
         self.step("tick", at)
         book = self.engine.books.get(SYMBOL)
         v = dict(at_ns=at, status=book.status if book else "NO_WS", u=None,

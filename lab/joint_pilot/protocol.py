@@ -10,7 +10,7 @@ from lab.depth_capture import protocol as g2
 MS, SEC = g2.MS, 1_000_000_000
 WINDOW, CUT, GET = g2.WINDOW, 21_500_000_000, 5*SEC
 SYMBOL = g2.BTC
-VERSION = "G4.3-minute/1.0.0"
+VERSION = "G4.3-minute/1.0.1"
 ROOT = Path(__file__).parent
 ORIGINS = ("SYNTHETIC", "PUBLIC_CAPTURE")
 MAX_ROWS = 50_000
@@ -57,6 +57,13 @@ def stamp(mono_ns, utc_ns, state, max_error_us, span_ns):
     return dict(mono_ns=mono_ns, utc_ns=utc_ns, span_ns=span_ns, state=state,
                 max_error_us=max_error_us, trusted=ok, lo=ms-radius if ok else None,
                 hi=ms+radius if ok else None)
+
+
+def market_upper(sample):
+    """Upper bound for a trusted sample, without credit for clock read duration."""
+    # The wall-clock read follows the monotonic start. The remainder of the
+    # synchronous sample cannot make a later exchange timestamp observable.
+    return sample["utc_ns"]//MS + (sample["max_error_us"]+999)//1000
 
 
 def recheck(r):
