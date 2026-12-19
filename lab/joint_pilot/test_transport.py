@@ -66,6 +66,16 @@ class FakeSocket:
         self.hang = close
         self.transport = Mock()
         self.closed = False
+        self.recv_exc = None
+        self.protocol = SimpleNamespace(close_sent=None, close_rcvd=None,
+                                        state=None, parser_exc=None)
+
+    @property
+    def connection_lost_waiter(self):
+        if getattr(self, "client", None) is not None:
+            return self.client.connection_lost_waiter
+        return SimpleNamespace(done=lambda: self.closed, cancelled=lambda: False,
+                               exception=lambda: None)
 
     async def recv(self, decode):
         assert decode is False
@@ -81,6 +91,8 @@ class FakeSocket:
     async def close(self):
         if self.hang:
             await asyncio.Future()
+        self.protocol.close_sent = self.protocol.close_rcvd = SimpleNamespace(code=1000)
+        self.protocol.state = live.CLOSED
         self.closed = True
 
     async def wait_closed(self):

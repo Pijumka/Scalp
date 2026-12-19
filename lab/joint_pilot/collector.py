@@ -38,7 +38,10 @@ class Pilot:
             self.io.halt()
 
     def end(self, close):
-        self.emit("END", self.clock.sample(), close=close)
+        data = {"close": close}
+        if self.io.origin == "PUBLIC_CAPTURE":
+            data["transport"] = self.io.close_trace
+        self.emit("END", self.clock.sample(), **data)
         return self.writer.finish()
 
     def ready(self, sample):

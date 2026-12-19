@@ -10,7 +10,7 @@ from lab.depth_capture import protocol as g2
 MS, SEC = g2.MS, 1_000_000_000
 WINDOW, CUT, GET = g2.WINDOW, 21_500_000_000, 5*SEC
 SYMBOL = g2.BTC
-VERSION = "G4.3-minute/1.0.1"
+VERSION = "G4.3-minute/1.0.2"
 ROOT = Path(__file__).parent
 ORIGINS = ("SYNTHETIC", "PUBLIC_CAPTURE")
 MAX_ROWS = 50_000

@@ -3,7 +3,7 @@ from base64 import b64decode, b64encode
 from collections import Counter, deque
 
 from lab.depth_replay.depth import Replay
-from . import protocol as p
+from . import closing, protocol as p
 from .protocol import g2, require, integer, keys, pack, MS, SEC, CUT, WINDOW, GET, SYMBOL
 
 FEEDS = ("depth", "diff", "bookTicker", "premiumIndex", "klines_5m", "klines_1h")
@@ -77,8 +77,12 @@ class Minute:
             require(self.seq == 1)
             return
         if self.stop:
-            keys(d, "close")
+            public = self.first["data"]["origin"] == "PUBLIC_CAPTURE"
+            keys(d, "close transport" if public else "close")
             require(kind == "END" and d["close"] in ("OK", "CLOSE_TIMEOUT", "CLOSE_ERROR"))
+            if public:
+                closing.check(d["transport"], self.stop, r,
+                              self.opened is not None, self.dial is not None)
             if d["close"] != "OK":
                 self.loss(d["close"])
             self.end = r
@@ -450,4 +454,4 @@ class Minute:
                     delivery_ns=stats(self.delays), payload_bytes=self.payload,
                     age_E_ns=None if self.bad_clock else stats(self.ages),
                     age_reason="CLOCK_UNCERTAIN" if self.bad_clock else None,
-                    close=self.end["data"]["close"])
+                    **self.end["data"])

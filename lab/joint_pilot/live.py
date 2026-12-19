@@ -6,9 +6,13 @@ import ssl
 import time
 
 import websockets
+from websockets.asyncio.client import ClientConnection
+from websockets.frames import CloseCode
+from websockets.protocol import CLOSED, OPEN
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 from lab.depth_capture import live as g2io
 
+from . import closing
 from .archive import Writer
 from .collector import Pilot
 from .protocol import g2, SEC, stamp, require
@@ -67,6 +71,73 @@ async def get(context, route, receive, deadline, now):
         writer.transport.abort()
 
 
+def transport_ended(ws):
+    # In 16.0 eof_received() alone can set CLOSED. Only connection_lost()
+    # resolves the waiter that wait_closed() shields.
+    waiter = ws.connection_lost_waiter
+    return (ws.protocol.state is CLOSED and waiter.done() and
+            not waiter.cancelled() and waiter.exception() is None)
+
+
+async def close_socket(ws, trace, now):
+    # 16.0 close() swallows ConnectionClosed, including one chained from
+    # a failed write/drain. In that case send_context aborts the transport
+    # itself without necessarily setting recv_exc. Observe the FIRST abort.
+    if not isinstance(ws, ClientConnection):
+        return await ws.close()
+    wire = ws.transport
+    started_open = ws.protocol.state is OPEN
+
+    class ObservedTransport:
+        def __getattr__(self, attr):
+            return getattr(wire, attr)
+
+        def abort(self):
+            # An already closed connection may get a redundant abort.
+            if "snapshot_ns" not in trace and (started_open or not transport_ended(ws)):
+                snapshot(ws, trace)
+                trace["io_error"] = True
+                trace["snapshot_ns"] = now()
+            try:
+                return wire.abort()
+            except Exception:
+                trace["cleanup_error"] = True
+                raise
+
+    ws.transport = ObservedTransport()
+    try:
+        await ws.close()
+        require("snapshot_ns" not in trace, "forced abort during close")
+    finally:
+        ws.transport = wire
+
+
+def snapshot(ws, trace):
+    """Keep independent evidence even if one client field is unavailable."""
+    for key, attr in (("sent", "close_sent"), ("received", "close_rcvd")):
+        try:
+            frame = getattr(ws.protocol, attr)
+            if frame is not None:
+                code = frame.code
+                if isinstance(code, CloseCode):
+                    code = int(code)
+                require(closing.valid_code(code))
+                trace[key] = code
+        except Exception:
+            trace["evidence_error"] = True
+    try:
+        trace["transport_ended"] = transport_ended(ws)
+    except Exception:
+        trace["evidence_error"] = True
+    for attr in ("recv_exc", "parser_exc"):
+        try:
+            obj = ws if attr == "recv_exc" else ws.protocol
+            if getattr(obj, attr) is not None:
+                trace["io_error"] = True
+        except Exception:
+            trace["evidence_error"] = True
+
+
 class Public:
     origin = "PUBLIC_CAPTURE"
 
@@ -75,6 +146,7 @@ class Public:
         self.ws = self.error = None
         self.alert = asyncio.Event()
         self.tasks = []
+        self.close_trace = None
 
     def wake(self):
         self.alert.set()
@@ -147,22 +219,76 @@ class Public:
                 raise
             pilot.stop("GET_ERROR" if route else "WS_ERROR")
 
-    async def close(self):
-        self.halt()
+    async def close(self, now=time.monotonic_ns, stop=None):
+        start = closing.start_ns(stop) if stop is not None else now()
+        trace = self.close_trace = dict(start_ns=start, tasks_done_ns=None,
+                                        close_done_ns=None, wait_closed_done_ns=None,
+                                        interrupt=None, ws=self.ws is not None,
+                                        sent=None, received=None, transport_ended=False,
+                                        io_error=False, evidence_error=False, cleanup_error=False)
+        deadline = start + closing.LIMIT_NS
+
+        def completed(name):
+            # Also catch a delayed loop or an awaitable that suppressed cancellation.
+            stamp = now()
+            if stamp >= deadline:
+                raise TimeoutError
+            trace[name + "_done_ns"] = stamp
+
         try:
-            async with asyncio.timeout(3):
+            self.halt()
+            remaining = deadline - now()
+            if remaining <= 0:
+                raise TimeoutError
+            async with asyncio.timeout(remaining / SEC):
                 await asyncio.gather(*self.tasks, return_exceptions=True)
+                for task in self.tasks:
+                    if not task.cancelled():
+                        task.result()
+                completed("tasks")
                 if self.ws is not None:
-                    await self.ws.close()
+                    await close_socket(self.ws, trace, now)
+                    completed("close")
                     await self.ws.wait_closed()
-            return "OK"
+                    require(transport_ended(self.ws), "unconfirmed connection_lost")
+                    completed("wait_closed")
         except TimeoutError:
-            return "CLOSE_TIMEOUT"
-        except Exception:
-            return "CLOSE_ERROR"
+            expired = "snapshot_ns" not in trace and now() >= deadline
+            trace["interrupt"] = "TIMEOUT" if expired else "ERROR"
+        except asyncio.CancelledError:
+            trace["interrupt"] = "CANCELLED"
+            if asyncio.current_task().cancelling():
+                raise
+        except Exception as exc:
+            trace["interrupt"] = "ERROR"
+            if trace["tasks_done_ns"] is not None and isinstance(exc, OSError):
+                trace["io_error"] = True
         finally:
-            if self.ws is not None:
-                self.ws.transport.abort()
+            ws = self.ws
+            trace["ws"] = ws is not None
+            forced = "snapshot_ns" in trace
+            if not forced:
+                if ws is not None:
+                    snapshot(ws, trace)
+                trace["snapshot_ns"] = now()
+            # Never refresh protocol fields after abort(), even if it causes
+            # connection_lost() synchronously. Only record local cleanup status.
+            pending = [task for task in self.tasks if not task.done()]
+            if ws is not None:
+                keepalive = getattr(ws, "keepalive_task", None)
+                if keepalive is not None and not keepalive.done():
+                    pending.append(keepalive)
+                if not forced:
+                    try:
+                        ws.transport.abort()
+                    except Exception:
+                        trace["cleanup_error"] = True
+            for task in pending:
+                task.cancel()
+            if pending:
+                await asyncio.gather(*pending, return_exceptions=True)
+            trace["end_ns"] = now()
+        return closing.outcome(trace)
 
     async def run(self, pilot):
         loop = asyncio.get_running_loop()
@@ -186,12 +312,11 @@ class Public:
                     pilot.dispatch()
                     await asyncio.sleep(0)
         finally:
-            for sig in signals:
-                loop.remove_signal_handler(sig)
-            result = await self.close()
-        for task in self.tasks:
-            if not task.cancelled():
-                task.result()
+            try:
+                result = await self.close(pilot.clock.now, pilot.model.stop)
+            finally:
+                for sig in signals:
+                    loop.remove_signal_handler(sig)
         return result
 
 

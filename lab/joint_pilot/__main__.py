@@ -63,6 +63,11 @@ def main(argv=None):
             if row:
                 print(key, row["status"], "u", row["u"], "age_ns", row["age_ns"])
         print("diff", q["counts"]["diff"], "missed", q["counts"]["missed"])
+        if "transport" in q:
+            from .closing import phase
+            t = q["transport"]
+            print("close", q["close"], phase(t), "peer", t["received"],
+                  "ended", t["transport_ended"], "elapsed_ns", t["end_ns"]-t["start_ns"])
         if q["losses"]:
             print("losses", q["losses"])
         if cmd == "show":
