@@ -9,7 +9,7 @@ from websockets.client import ClientProtocol
 from websockets.datastructures import Headers
 from websockets.frames import Frame, OP_CLOSE, Close
 from websockets.http11 import Response
-from websockets.protocol import OPEN
+from websockets.protocol import OPEN, CLOSING
 from websockets.uri import parse_uri
 
 
@@ -20,6 +20,11 @@ class MemoryWire(asyncio.Transport):
         self.lost = False
         self.before_abort = None
         self.writes = 0
+        # Simulate the transport metadata only. Real TLS is tested in test_g43c_tls.
+        self._ssl_protocol = test.SimpleNamespace(_transport=self, _eof_received=False)
+        self._extra["ssl_object"] = object()
+
+    def get_write_buffer_size(self): return 0
 
     def set_write_buffer_limits(self, high=None, low=None): pass
     def can_write_eof(self): return False
@@ -31,7 +36,8 @@ class MemoryWire(asyncio.Transport):
             self.client.connection_lost(err)
 
     def close(self):
-        self.end()
+        if self.case != "reply_no_eof":
+            self.end()
 
     def abort(self):
         if self.before_abort is None:
@@ -53,7 +59,10 @@ class MemoryWire(asyncio.Transport):
         loop.call_later(.01, self.client.data_received, peer)
         if self.case != "reply_no_eof":
             err = ConnectionResetError("synthetic") if self.case == "after_ack_reset" else None
-            loop.call_later(.02, self.end, err)
+            if err is None:
+                loop.call_later(.02, self.client.eof_received)
+            else:
+                loop.call_later(.02, self.end, err)
 
 class ProbeSocket(test.FakeSocket):
     case = None
@@ -96,7 +105,8 @@ class CloseWire(test.Lab):
         with patch.object(test, "FakeSocket", ProbeSocket), patch.object(ProbeSocket, "case", name):
             q = self.run_fake()
         self.assertEqual(self.ws.transport.writes, 1)
-        self.assertEqual(self.ws.transport.before_abort, (lost, received is not None))
+        self.assertEqual(self.ws.transport.before_abort, None if lost else (False, received is not None))
+        self.assertTrue(self.ws.transport.lost)
         self.assertEqual(q["capture"], "WINDOW_END")
         self.assertEqual((q["eligible"], q["effect_R"], q["counts"]["missed"]), (False, None, 0))
         self.assertEqual(q["close"], verdict)
@@ -286,8 +296,12 @@ class CloseWire(test.Lab):
         for error in (True, False):
             class Abort(test.FakeSocket):
                 async def close(self):
-                    await super().close()
+                    # Exercise forced cleanup with a still-open transport after both Close frames.
+                    self.protocol.close_sent = self.protocol.close_rcvd = test.SimpleNamespace(code=1000)
+                    self.protocol.close_rcvd_then_sent = False
+                    self.protocol.state = CLOSING
                     self.transport.abort.side_effect = self.abort
+                    raise OSError("close failed before loss")
 
                 def abort(self):
                     self.protocol.close_rcvd = None
@@ -520,7 +534,7 @@ class NativeClient(test.Lab):
             with self.subTest(case=case):
                 result, t, before, code = self.exercise(case)
                 self.assertEqual((result, t["sent"], t["received"]), (verdict, 1000, received))
-                self.assertEqual(before, (ended, received is not None))
+                self.assertEqual(before, None if ended else (False, received is not None))
                 self.assertEqual((t["transport_ended"], t["io_error"]), (ended, error))
                 self.assertFalse(t["evidence_error"])
                 self.assertEqual(code, received if received is not None else 1006)

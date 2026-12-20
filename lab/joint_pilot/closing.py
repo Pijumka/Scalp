@@ -43,8 +43,13 @@ def reason(trace):
         return "NO_TRANSPORT_END"
     if trace["sent"] != 1000 or trace["received"] != 1000:
         return "CLOSE_CODES"
-    if trace["tls"] and trace["eof_ns"] is None:
+    # This profile only dials WSS. A record cannot opt out of TLS checks.
+    if trace["tls"] is not True:
+        return "NO_TLS"
+    if trace["eof_ns"] is None:
         return "NO_TLS_EOF"
+    if trace["transport_close_ns"] is None:
+        return "NO_TRANSPORT_CLOSE"
     return "NORMAL"
 
 
@@ -54,7 +59,7 @@ def outcome(trace):
 
 def check(trace, stop, end, opened, dialed, earliest=0):
     keys(trace, "start_ns tasks_done_ns close_done_ns wait_closed_done_ns snapshot_ns end_ns "
-                "interrupt ws sent received transport_ended io_error evidence_error cleanup_error "
+                "interrupt ws sent received received_first transport_ended io_error evidence_error cleanup_error "
                 "state waiter_ready tls raw_eof pending_write gate reason stop_reason " + " ".join(EVENTS))
     for field in ("ws", "transport_ended", "io_error", "evidence_error", "cleanup_error",
                   "waiter_ready", "tls", "raw_eof", "pending_write"):
@@ -65,6 +70,7 @@ def check(trace, stop, end, opened, dialed, earliest=0):
         require(code is None or valid_code(code), "close code")
     if trace["ws"]:
         require(dialed, "WS without dial")
+        require(trace["tls"], "WSS requires TLS")
     else:
         require(not opened and trace["sent"] is None and trace["received"] is None and
                 not trace["transport_ended"] and not trace["io_error"] and
@@ -108,7 +114,7 @@ def check_events(t, earliest):
         else:
             require(integer(stamp) and earliest <= stamp <= t["snapshot_ns"], "event interval")
     if not t["ws"]:
-        require(all(t[k] is None for k in (*EVENTS, "state", "gate")) and
+        require(all(t[k] is None for k in (*EVENTS, "state", "gate", "received_first")) and
                 not any(t[k] for k in ("tls", "waiter_ready", "pending_write", "raw_eof")),
                 "events without WS")
         return
@@ -133,6 +139,7 @@ def check_events(t, earliest):
                 "inconsistent CLOSED")
         require(t["state"] != "OPEN" or sent is received is None, "Close while open")
         require(t["state"] != "CLOSING" or sent is not None, "closing without send")
+    check_frame_order(t)
     if t["wait_closed_done_ns"] is not None:
         require(lost is not None and lost <= t["wait_closed_done_ns"], "late loss")
     if t["tls"] and t["close_done_ns"] is not None:
@@ -164,3 +171,27 @@ def check_events(t, earliest):
         require(drain is None or gate <= drain, "drain already done")
     if t["gate"] == "ERROR":
         require(t["io_error"] or t["evidence_error"], "missing grace error")
+
+
+def check_frame_order(t):
+    sent, received = t["sent_ns"], t["received_ns"]
+    first = t["received_first"]
+    if sent is None or received is None:
+        require(first is None, "Close order without pair")
+    elif first is None:
+        require(t["evidence_error"], "missing Close order")
+    else:
+        require(type(first) is bool, "Close order flag")
+        require(received <= sent if first else sent <= received, "Close order")
+        if first:
+            # A fragmented message can elicit a protocol failure instead of an echo.
+            require(t["sent"] == t["received"] or (t["io_error"] and t["sent"] == 1002),
+                    "Close echo code")
+    if t["sent"] == 1000:
+        done = t["tasks_done_ns"]
+        # A peer echo can precede STOP. The pilot itself only sends after tasks,
+        # and drains even a pre-existing echo from that same shutdown phase.
+        if first is False or (received is None and not t["evidence_error"]):
+            require(done is not None and done <= sent, "client Close before tasks")
+        if t["drain_ns"] is not None:
+            require(done is not None and done <= t["drain_ns"], "Close drain before tasks")

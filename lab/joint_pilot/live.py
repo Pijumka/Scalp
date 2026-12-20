@@ -222,8 +222,6 @@ class Public:
                     obs.freeze(ws)
                     if not obs.data["transport_ended"]:
                         obs.data["abort_ns"] = now()
-                    # Preserve the old non-TLS test transport's release call.
-                    if not obs.data["transport_ended"] or not obs.data["tls"]:
                         try:
                             ws.transport.abort()
                         except Exception:

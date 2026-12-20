@@ -62,10 +62,18 @@ class ArtificialClock(demo.VirtualClock):
 
 
 class FakeObservations(Observations):
+    """Model the WSS callbacks for the coroutine-only test double."""
     def freeze(self, ws, **kwargs):
         self.observe_frames(ws)
         if ws.closed:
-            self.mark("lost_ns")
+            # A delayed wait_closed must not shift the simulated callbacks.
+            for field in ("sent", "received"):
+                if self.data[field] is not None:
+                    self.data[field+"_ns"] = ws.closed_at
+            if self.data["sent"] is not None:
+                self.data["drain_ns"] = ws.closed_at
+            for field in ("eof_ns", "transport_close_ns", "lost_ns"):
+                self.data[field] = ws.closed_at
         super().freeze(ws, **kwargs)
 
 
@@ -77,10 +85,14 @@ class FakeSocket:
         self.transport = Mock()
         self.closed = False
         self.recv_exc = None
-        self.protocol = SimpleNamespace(close_sent=None, close_rcvd=None,
+        self.protocol = SimpleNamespace(close_sent=None, close_rcvd=None, close_rcvd_then_sent=None,
                                         state=OPEN, parser_exc=None)
         offset = data["start_mono_ns"] - 3*p.SEC
         self.observations = FakeObservations(lambda: offset + asyncio.get_running_loop().ns)
+        self.observations.data["tls"] = True
+        self.paused = False
+        self.transport.get_write_buffer_size.return_value = 0
+        self.observations.ssl = SimpleNamespace(_transport=self.transport)
 
     @property
     def connection_lost_waiter(self):
@@ -104,7 +116,9 @@ class FakeSocket:
         if self.hang:
             await asyncio.Future()
         self.protocol.close_sent = self.protocol.close_rcvd = SimpleNamespace(code=1000)
+        self.protocol.close_rcvd_then_sent = False
         self.protocol.state = live.CLOSED
+        self.closed_at = self.observations.now()
         self.closed = True
 
     async def wait_closed(self):

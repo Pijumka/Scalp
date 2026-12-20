@@ -18,7 +18,7 @@ def transport_ended(ws):
 
 def empty():
     return dict.fromkeys(closing.EVENTS) | dict(
-        sent=None, received=None, gate=None, state=None, waiter_ready=False,
+        sent=None, received=None, received_first=None, gate=None, state=None, waiter_ready=False,
         tls=False, raw_eof=False, pending_write=False, transport_ended=False,
         io_error=False, evidence_error=False, cleanup_error=False)
 
@@ -80,6 +80,15 @@ class Observations:
                 require((frame is None and d[key] is None) or
                         (frame is not None and type(frame.code) in (int, CloseCode)
                          and frame.code == d[key]))
+            except Exception:
+                d["evidence_error"] = True
+        # recv_frame records the order even when both observations share a tick.
+        # A single observed frame cannot establish the order of a pair.
+        if d["sent"] is not None and d["received"] is not None:
+            try:
+                first = ws.protocol.close_rcvd_then_sent
+                require(type(first) is bool)
+                d["received_first"] = first
             except Exception:
                 d["evidence_error"] = True
         try:
@@ -192,6 +201,10 @@ class ObservedTransport:
 
     def abort(self):
         # send_context may abort internally and close() may swallow the error.
+        # In particular, closing after a peer echo takes this path even when
+        # the TLS transport has already delivered connection_lost successfully.
+        if transport_ended(self.ws):
+            return
         obs = self.ws.observations
         if not obs.frozen and not self.ws.connection_lost_waiter.done():
             obs.data["io_error"] = True
