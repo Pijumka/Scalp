@@ -81,8 +81,13 @@ class Minute:
             keys(d, "close transport" if public else "close")
             require(kind == "END" and d["close"] in ("OK", "CLOSE_TIMEOUT", "CLOSE_ERROR"))
             if public:
-                closing.check(d["transport"], self.stop, r,
-                              self.opened is not None, self.dial is not None)
+                earliest = self.start["mono_ns"] + self.dial if self.dial is not None else 0
+                t = d["transport"]
+                closing.check(t, self.stop, r, self.opened is not None, self.dial is not None, earliest)
+                if self.stop["data"]["reason"] == "WINDOW_END" and any(
+                        t[k] is not None and t[k] < self.start["mono_ns"] + WINDOW
+                        for k in ("sent_ns", "received_ns", "eof_ns", "lost_ns")):
+                    self.loss("WS_EARLY_CLOSE")
             if d["close"] != "OK":
                 self.loss(d["close"])
             self.end = r

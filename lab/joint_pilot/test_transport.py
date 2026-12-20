@@ -10,6 +10,8 @@ from types import SimpleNamespace
 from unittest.mock import patch, Mock
 
 from lab.joint_pilot import live, archive, collector
+from lab.joint_pilot.ws_close import Observations
+from websockets.protocol import OPEN
 guard.active = False
 
 
@@ -59,6 +61,14 @@ class ArtificialClock(demo.VirtualClock):
         pass
 
 
+class FakeObservations(Observations):
+    def freeze(self, ws, **kwargs):
+        self.observe_frames(ws)
+        if ws.closed:
+            self.mark("lost_ns")
+        super().freeze(ws, **kwargs)
+
+
 class FakeSocket:
     def __init__(self, data, disconnect, close):
         self.incoming = iter(frames(data))
@@ -68,7 +78,9 @@ class FakeSocket:
         self.closed = False
         self.recv_exc = None
         self.protocol = SimpleNamespace(close_sent=None, close_rcvd=None,
-                                        state=None, parser_exc=None)
+                                        state=OPEN, parser_exc=None)
+        offset = data["start_mono_ns"] - 3*p.SEC
+        self.observations = FakeObservations(lambda: offset + asyncio.get_running_loop().ns)
 
     @property
     def connection_lost_waiter(self):
@@ -230,7 +242,7 @@ class Transport(Lab):
         self.assertIs(k["ssl"], self.context)
         self.assertEqual(k, dict(ssl=self.context, proxy=None, open_timeout=5, close_timeout=3,
                                  ping_interval=20, ping_timeout=10, max_size=1048576,
-                                 max_queue=8, compression=None))
+                                 max_queue=8, compression=None, create_connection=live.ObservedClient))
         redirect = live.InvalidStatus(SimpleNamespace(status_code=302, headers={"Location": "bad"}))
         self.assertIs(live.dial(self.context).process_redirect(redirect), redirect)
         self.assertEqual(self.run_fake(ws_status=302)["capture"], "HTTP_REFUSED")

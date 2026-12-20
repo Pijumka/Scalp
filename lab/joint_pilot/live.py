@@ -6,13 +6,12 @@ import ssl
 import time
 
 import websockets
-from websockets.asyncio.client import ClientConnection
-from websockets.frames import CloseCode
-from websockets.protocol import CLOSED, OPEN
+from websockets.protocol import CLOSED
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 from lab.depth_capture import live as g2io
 
 from . import closing
+from .ws_close import ObservedClient, empty, transport_ended
 from .archive import Writer
 from .collector import Pilot
 from .protocol import g2, SEC, stamp, require
@@ -51,7 +50,8 @@ def tls():
 def dial(context):
     return g2io.OneConnection(g2.WS_URL, ssl=context, proxy=None, open_timeout=5,
                               close_timeout=3, ping_interval=20, ping_timeout=10,
-                              max_size=g2.MESSAGE, max_queue=8, compression=None)
+                              max_size=g2.MESSAGE, max_queue=8, compression=None,
+                              create_connection=ObservedClient)
 
 
 async def get(context, route, receive, deadline, now):
@@ -69,73 +69,6 @@ async def get(context, route, receive, deadline, now):
         receive(body, route, status)
     finally:
         writer.transport.abort()
-
-
-def transport_ended(ws):
-    # In 16.0 eof_received() alone can set CLOSED. Only connection_lost()
-    # resolves the waiter that wait_closed() shields.
-    waiter = ws.connection_lost_waiter
-    return (ws.protocol.state is CLOSED and waiter.done() and
-            not waiter.cancelled() and waiter.exception() is None)
-
-
-async def close_socket(ws, trace, now):
-    # 16.0 close() swallows ConnectionClosed, including one chained from
-    # a failed write/drain. In that case send_context aborts the transport
-    # itself without necessarily setting recv_exc. Observe the FIRST abort.
-    if not isinstance(ws, ClientConnection):
-        return await ws.close()
-    wire = ws.transport
-    started_open = ws.protocol.state is OPEN
-
-    class ObservedTransport:
-        def __getattr__(self, attr):
-            return getattr(wire, attr)
-
-        def abort(self):
-            # An already closed connection may get a redundant abort.
-            if "snapshot_ns" not in trace and (started_open or not transport_ended(ws)):
-                snapshot(ws, trace)
-                trace["io_error"] = True
-                trace["snapshot_ns"] = now()
-            try:
-                return wire.abort()
-            except Exception:
-                trace["cleanup_error"] = True
-                raise
-
-    ws.transport = ObservedTransport()
-    try:
-        await ws.close()
-        require("snapshot_ns" not in trace, "forced abort during close")
-    finally:
-        ws.transport = wire
-
-
-def snapshot(ws, trace):
-    """Keep independent evidence even if one client field is unavailable."""
-    for key, attr in (("sent", "close_sent"), ("received", "close_rcvd")):
-        try:
-            frame = getattr(ws.protocol, attr)
-            if frame is not None:
-                code = frame.code
-                if isinstance(code, CloseCode):
-                    code = int(code)
-                require(closing.valid_code(code))
-                trace[key] = code
-        except Exception:
-            trace["evidence_error"] = True
-    try:
-        trace["transport_ended"] = transport_ended(ws)
-    except Exception:
-        trace["evidence_error"] = True
-    for attr in ("recv_exc", "parser_exc"):
-        try:
-            obj = ws if attr == "recv_exc" else ws.protocol
-            if getattr(obj, attr) is not None:
-                trace["io_error"] = True
-        except Exception:
-            trace["evidence_error"] = True
 
 
 class Public:
@@ -224,8 +157,7 @@ class Public:
         trace = self.close_trace = dict(start_ns=start, tasks_done_ns=None,
                                         close_done_ns=None, wait_closed_done_ns=None,
                                         interrupt=None, ws=self.ws is not None,
-                                        sent=None, received=None, transport_ended=False,
-                                        io_error=False, evidence_error=False, cleanup_error=False)
+                                        stop_reason=stop["data"]["reason"] if stop and "data" in stop else None)
         deadline = start + closing.LIMIT_NS
 
         def completed(name):
@@ -247,13 +179,23 @@ class Public:
                         task.result()
                 completed("tasks")
                 if self.ws is not None:
-                    await close_socket(self.ws, trace, now)
+                    ws = self.ws
+                    obs = ws.observations
+                    require(not obs.frozen, "forced abort before close")
+                    obs.deadline = deadline
+                    obs.schedule(ws)
+                    # A peer-initiated echo is sent by data_received without
+                    # drain(). Do not initiate TLS shutdown over pending data.
+                    if obs.data["sent_ns"] is not None and not ws.connection_lost_waiter.done():
+                        await ws.drain()
+                    await ws.close()
+                    require(not obs.frozen, "forced abort during close")
                     completed("close")
                     await self.ws.wait_closed()
                     require(transport_ended(self.ws), "unconfirmed connection_lost")
                     completed("wait_closed")
         except TimeoutError:
-            expired = "snapshot_ns" not in trace and now() >= deadline
+            expired = now() >= deadline
             trace["interrupt"] = "TIMEOUT" if expired else "ERROR"
         except asyncio.CancelledError:
             trace["interrupt"] = "CANCELLED"
@@ -262,32 +204,43 @@ class Public:
         except Exception as exc:
             trace["interrupt"] = "ERROR"
             if trace["tasks_done_ns"] is not None and isinstance(exc, OSError):
-                trace["io_error"] = True
+                self.ws.observations.data["io_error"] = True
         finally:
             ws = self.ws
             trace["ws"] = ws is not None
-            forced = "snapshot_ns" in trace
-            if not forced:
-                if ws is not None:
-                    snapshot(ws, trace)
-                trace["snapshot_ns"] = now()
-            # Never refresh protocol fields after abort(), even if it causes
-            # connection_lost() synchronously. Only record local cleanup status.
             pending = [task for task in self.tasks if not task.done()]
-            if ws is not None:
+            if ws is None:
+                trace.update(empty(), snapshot_ns=now())
+            else:
+                obs = ws.observations
+                obs.deadline = None
+                obs.cancel()
                 keepalive = getattr(ws, "keepalive_task", None)
                 if keepalive is not None and not keepalive.done():
                     pending.append(keepalive)
-                if not forced:
-                    try:
-                        ws.transport.abort()
-                    except Exception:
-                        trace["cleanup_error"] = True
+                if not obs.frozen:
+                    obs.freeze(ws)
+                    if not obs.data["transport_ended"]:
+                        obs.data["abort_ns"] = now()
+                    # Preserve the old non-TLS test transport's release call.
+                    if not obs.data["transport_ended"] or not obs.data["tls"]:
+                        try:
+                            ws.transport.abort()
+                        except Exception:
+                            obs.data["cleanup_error"] = True
+                trace.update(obs.data)
+                if obs.data["snapshot_ns"] < deadline and trace["interrupt"] == "TIMEOUT":
+                    trace["interrupt"] = "ERROR"
             for task in pending:
                 task.cancel()
             if pending:
                 await asyncio.gather(*pending, return_exceptions=True)
+            elif trace["abort_ns"] is not None:
+                # Dispatch the transport's queued shutdown callbacks. No
+                # second timeout and no sampling the resulting waiter.
+                await asyncio.sleep(0)
             trace["end_ns"] = now()
+        trace["reason"] = closing.reason(trace)
         return closing.outcome(trace)
 
     async def run(self, pilot):

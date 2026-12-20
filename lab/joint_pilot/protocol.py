@@ -10,7 +10,7 @@ from lab.depth_capture import protocol as g2
 MS, SEC = g2.MS, 1_000_000_000
 WINDOW, CUT, GET = g2.WINDOW, 21_500_000_000, 5*SEC
 SYMBOL = g2.BTC
-VERSION = "G4.3-minute/1.0.2"
+VERSION = "G4.3-minute/1.0.3"
 ROOT = Path(__file__).parent
 ORIGINS = ("SYNTHETIC", "PUBLIC_CAPTURE")
 MAX_ROWS = 50_000
@@ -19,7 +19,7 @@ PROFILE = dict(version=VERSION, market="USD-M", symbol=SYMBOL, generation=1,
                mode="SHADOW", PAPER="FROZEN_VALIDATION", eligible=False, effect_R=None,
                config=asdict(g2.CONFIG), ws=g2.WS_URL, https="https://"+g2.HOST,
                window_ns=WINDOW, observe_ns=CUT, tick_ns=g2.TICK, timeout_ns=GET,
-               close_s=3, websockets="16.0", error_us=50000, receipt_ns=500*MS,
+               close_s=3, peer_grace_ns=SEC, websockets="16.0", error_us=50000, receipt_ns=500*MS,
                limits=dict(body=g2.MESSAGE, total=g2.PAYLOAD, folder=g2.DIRECTORY,
                            queue=g2.QUEUE_COUNT, queued_bytes=g2.QUEUE_BYTES,
                            line=MAX_LINE, rows=MAX_ROWS))

@@ -66,8 +66,12 @@ def main(argv=None):
         if "transport" in q:
             from .closing import phase
             t = q["transport"]
-            print("close", q["close"], phase(t), "peer", t["received"],
+            print("close", q["close"], phase(t), t["reason"], "peer", t["received"],
                   "ended", t["transport_ended"], "elapsed_ns", t["end_ns"]-t["start_ns"])
+            print("WS", t["state"], "waiter", t["waiter_ready"], "gate", t["gate"])
+            for name in ("sent_ns", "received_ns", "local_close_ns", "eof_ns", "lost_ns", "abort_ns"):
+                if t[name] is not None:
+                    print(name, t[name] - t["start_ns"], "from STOP")
         if q["losses"]:
             print("losses", q["losses"])
         if cmd == "show":

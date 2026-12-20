@@ -15,6 +15,7 @@ from websockets.uri import parse_uri
 
 class MemoryWire(asyncio.Transport):
     def __init__(self, client, case):
+        super().__init__()
         self.client, self.case = client, case
         self.lost = False
         self.before_abort = None
@@ -65,7 +66,9 @@ class ProbeSocket(test.FakeSocket):
             # Start at the already open WS state. HTTP upgrade and TLS aren't tested.
             protocol = ClientProtocol(parse_uri("wss://test.invalid/"), state=OPEN)
             self.protocol = protocol
-            self.client = ClientConnection(protocol, close_timeout=3, max_queue=8)
+            self.client = live.ObservedClient(protocol, close_timeout=3, max_queue=8,
+                                              now=self.observations.now)
+            self.observations = self.client.observations
             self.client.response = Response(101, "Switching Protocols", Headers())
             self.transport = MemoryWire(self.client, self.case)
             self.client.connection_made(self.transport)
@@ -469,10 +472,12 @@ class NativeClient(test.Lab):
 
         async def run():
             proto = ClientProtocol(parse_uri("wss://test.invalid/"), state=OPEN)
-            client = ClientConnection(proto, close_timeout=3, max_queue=8)
+            client = live.ObservedClient(proto, close_timeout=3, max_queue=8, now=lambda: loop.ns)
+            self.assertIsInstance(client, ClientConnection)
             client.response = Response(101, "ok", Headers({"Test": "private header"}))
             wire = Wire(client, name)
             client.connection_made(wire)
+            original = client.transport
             client.start_keepalive()
             transport = live.Public()
             transport.ws = client
@@ -483,7 +488,8 @@ class NativeClient(test.Lab):
                 result = None
             else:
                 result = await transport.close(lambda: loop.ns)
-            self.assertIs(client.transport, wire)
+            self.assertIs(client.transport, original)
+            self.assertIs(client.transport.wire, wire)
             self.assertEqual(wire.writes, 1)
             self.assertTrue(client.keepalive_task.done())
             self.assertEqual(asyncio.all_tasks(loop), {asyncio.current_task()})
