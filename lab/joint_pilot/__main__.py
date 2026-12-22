@@ -72,6 +72,14 @@ def main(argv=None):
             for name in ("sent_ns", "received_ns", "local_close_ns", "eof_ns", "lost_ns", "abort_ns"):
                 if t[name] is not None:
                     print(name, t[name] - t["start_ns"], "from STOP")
+            from .diagnostics import durations
+            diag = q["diagnostics"]
+            notices = diag["close_notify"]
+            print("TLS close_notify", notices["status"], "write_ns", notices["write_ns"],
+                  "read_ns", notices["read_ns"])
+            # Fixed bookTicker slot immediately preceding the 21.5 s observation.
+            row = diag["rest"].get("bookTicker.7")
+            print("bookTicker.7 phases_ns", durations(row) if row else "UNAVAILABLE")
         if q["losses"]:
             print("losses", q["losses"])
         if cmd == "show":

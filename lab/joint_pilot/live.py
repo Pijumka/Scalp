@@ -10,7 +10,7 @@ from websockets.protocol import CLOSED
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
 from lab.depth_capture import live as g2io
 
-from . import closing
+from . import closing, diagnostics
 from .ws_close import ObservedClient, empty, transport_ended
 from .archive import Writer
 from .collector import Pilot
@@ -54,17 +54,45 @@ def dial(context):
                               create_connection=ObservedClient)
 
 
-async def get(context, route, receive, deadline, now):
-    reader, writer = await asyncio.open_connection(g2.HOST, 443, ssl=context,
-                                                   server_hostname=g2.HOST, limit=32768)
+class TimedReader(asyncio.StreamReader):
+    def __init__(self, trace):
+        super().__init__(limit=32768)
+        self.trace = trace
+
+    def feed_data(self, data):
+        if data:
+            self.trace.mark("first_ns")
+        super().feed_data(data)
+
+    async def readuntil(self, separator=b"\n"):
+        result = await super().readuntil(separator)
+        if separator == b"\r\n\r\n":
+            self.trace.mark("headers_ns")
+        return result
+
+
+async def http_connection(host, port, reader, **kwargs):
+    # Same streams and connection factory as open_connection, with a timed reader.
+    loop = asyncio.get_running_loop()
+    protocol = asyncio.StreamReaderProtocol(reader)
+    transport, _ = await loop.create_connection(lambda: protocol, host, port, **kwargs)
+    return asyncio.StreamWriter(transport, protocol, reader, loop)
+
+
+async def get(context, route, receive, deadline, now, trace):
+    reader = TimedReader(trace)
+    writer = await http_connection(g2.HOST, 443, reader, ssl=context, server_hostname=g2.HOST)
     try:
+        trace.mark("ready_ns")
         if now() >= deadline:
             raise TimeoutError
         # route is generated locally by plan(), never from an input file.
         request = (f"GET {route['path']} HTTP/1.1\r\nHost: {g2.HOST}\r\n"
                    "Accept: application/json\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n")
+        trace.mark("write_ns")
         writer.write(request.encode("ascii"))
         await writer.drain()
+        trace.mark("drain_ns")
         status, body = await g2io.response(reader)
         receive(body, route, status)
     finally:
@@ -75,17 +103,39 @@ class Public:
     origin = "PUBLIC_CAPTURE"
 
     def __init__(self):
-        self.context = None
+        self.context = self.http_context = None
+        self.requests = {}
         self.ws = self.error = None
         self.alert = asyncio.Event()
         self.tasks = []
         self.close_trace = None
+
+    def diagnostics(self, model):
+        # A bad observation cannot invalidate a market event. This fallback is
+        # only for capture. Replay always validates the stored values strictly.
+        rest = {}
+        for rid in model.request_ends:
+            trace = self.requests.get(rid)
+            row = trace.snapshot(model.slots[rid], model.start["mono_ns"]) if trace else None
+            try:
+                diagnostics.check_row(row, rid, model)
+            except ValueError:
+                row = None
+            rest[rid] = row
+        notices = self.notices.snapshot(self.close_trace)
+        try:
+            diagnostics.check_notices(notices, model.dial_end, self.close_trace)
+        except ValueError:
+            notices = diagnostics.unavailable()
+        return dict(rest=rest, close_notify=notices)
 
     def wake(self):
         self.alert.set()
 
     def halt(self):
         self.wake()
+        for trace in self.requests.values():
+            trace.done = True
         for task in self.tasks:
             if task is not asyncio.current_task() and not task.done():
                 task.cancel()
@@ -115,9 +165,16 @@ class Public:
                 raise TimeoutError
             async with asyncio.timeout(remaining):
                 if route:
-                    await get(self.context, route, pilot.receive, deadline, pilot.clock.now)
+                    trace = diagnostics.Request(pilot.clock.now)
+                    self.requests[route["rid"]] = trace
+                    try:
+                        await get(self.http_context, route, pilot.receive, deadline, pilot.clock.now, trace)
+                    finally:
+                        # Ignore late feed_data callbacks after failure or cancellation.
+                        trace.done = True
                     return
                 self.ws = await dial(self.context)
+            self.notices.bind(self.ws)
             pilot.opened()
             while not pilot.stopped:
                 data = await self.ws.recv(decode=False)
@@ -242,6 +299,9 @@ class Public:
         return closing.outcome(trace)
 
     async def run(self, pilot):
+        self.notices = diagnostics.Notices(pilot.clock.now)
+        if self.context is not self.http_context:
+            self.notices.install(self.context)
         loop = asyncio.get_running_loop()
         signals = (signal.SIGINT, signal.SIGTERM)
         for sig in signals:
@@ -280,6 +340,7 @@ def capture(path):
 async def collect(writer):
     transport = Public()
     transport.context = tls()
+    transport.http_context = tls()
     name = g2io.interface()
     before = g2io.counter(name)
     pilot = Pilot(writer, SystemClock(), transport)

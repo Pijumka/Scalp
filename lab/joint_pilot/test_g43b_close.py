@@ -441,7 +441,7 @@ class CloseWire(test.Lab):
         )):
             with self.subTest(changes=changes):
                 rows = self.raw()
-                rows[-1]["data"] = dict(close=close, transport={**original, **changes})
+                rows[-1]["data"].update(close=close, transport={**original, **changes})
                 self.rewrite(rows)
                 self.reseal()
                 target = self.root/f"tamper-{i}"

@@ -41,6 +41,7 @@ class Pilot:
         data = {"close": close}
         if self.io.origin == "PUBLIC_CAPTURE":
             data["transport"] = self.io.close_trace
+            data["diagnostics"] = self.io.diagnostics(self.model)
         self.emit("END", self.clock.sample(), **data)
         return self.writer.finish()
 

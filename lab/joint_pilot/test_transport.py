@@ -170,16 +170,19 @@ class Transport(Lab):
             await asyncio.sleep(0.05)
             return ws
 
-        async def connect(host, port, **kwargs):
+        http_context = live.tls()
+
+        async def connect(host, port, reader, **kwargs):
             self.assertEqual((host, port), ("fapi.binance.com", 443))
-            self.assertEqual(kwargs, dict(server_hostname=host, ssl=self.context, limit=32768))
+            self.assertEqual(kwargs, dict(server_hostname=host, ssl=http_context))
+            self.assertIsNot(http_context, self.context)
+            self.assertEqual(reader._limit, 32768)
             writer = FakeHTTP()
             self.calls.append((loop.ns, writer))
             if hanging:
                 await asyncio.Future()
             if problem == "rest_tls":
                 raise ssl.SSLError
-            reader = asyncio.StreamReader(limit=32768)
 
             async def drain():
                 path = writer.request.split(" ")[1]
@@ -201,12 +204,13 @@ class Transport(Lab):
                 reader.feed_eof()
 
             writer.drain = drain
-            return reader, writer
+            return writer
 
         with archive.Writer(self.out) as writer, patch.object(live, "dial", open_ws), \
-                patch.object(asyncio, "open_connection", connect):
+                patch.object(live, "http_connection", connect):
             transport = live.Public()
             transport.context = self.context
+            transport.http_context = http_context
             pilot = collector.Pilot(writer, clock, transport)
             if cancel:
                 loop.call_later(cancel[0], loop.send, cancel[1])

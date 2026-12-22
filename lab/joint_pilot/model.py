@@ -3,7 +3,7 @@ from base64 import b64decode, b64encode
 from collections import Counter, deque
 
 from lab.depth_replay.depth import Replay
-from . import closing, protocol as p
+from . import closing, diagnostics, protocol as p
 from .protocol import g2, require, integer, keys, pack, MS, SEC, CUT, WINDOW, GET, SYMBOL
 
 FEEDS = ("depth", "diff", "bookTicker", "premiumIndex", "klines_5m", "klines_1h")
@@ -28,6 +28,9 @@ class Minute:
         self.seq = self.offset = 0
         self.losses = Counter()
         self.slots = {}
+        # Local lower bounds for the observer. Keep the existing schedule unchanged.
+        self.request_ends = {}
+        self.dial_end = None
         self.engine = Replay(g2.CONFIG)
         self.dial = self.opened = self.synced = self.last_diff = self.snapshot = None
         self.cut = self.observe = self.final = None
@@ -78,12 +81,13 @@ class Minute:
             return
         if self.stop:
             public = self.first["data"]["origin"] == "PUBLIC_CAPTURE"
-            keys(d, "close transport" if public else "close")
+            keys(d, "close transport diagnostics" if public else "close")
             require(kind == "END" and d["close"] in ("OK", "CLOSE_TIMEOUT", "CLOSE_ERROR"))
             if public:
                 earliest = self.start["mono_ns"] + self.dial if self.dial is not None else 0
                 t = d["transport"]
                 closing.check(t, self.stop, r, self.opened is not None, self.dial is not None, earliest)
+                diagnostics.check(d["diagnostics"], self, t)
                 if self.stop["data"]["reason"] == "WINDOW_END" and any(
                         t[k] is not None and t[k] < self.start["mono_ns"] + WINDOW
                         for k in ("sent_ns", "received_ns", "eof_ns", "lost_ns")):
@@ -130,6 +134,7 @@ class Minute:
             keys(d, "generation")
             require(self.dial is None and integer(d["generation"]) and d["generation"] == 1)
             self.dial = self.offset
+            self.dial_end = r["mono_ns"] + r["span_ns"]
         elif kind == "OPEN":
             keys(d, "generation")
             require(self.opened is None and self.dial is not None and
@@ -190,6 +195,7 @@ class Minute:
         require(not self.busy(route["name"]), "overlapping GET")
         if route["feed"] == "klines":
             require(self.last["trusted"] and self.last["lo"] > route["endTime"], "open candle")
+        self.request_ends[rid] = self.last["mono_ns"] + self.last["span_ns"]
         slot.update(request=self.seq, state="ACTIVE", send_ns=self.offset, late_ns=self.offset-due,
                     deadline_ns=min(WINDOW, self.offset+GET))
 
